@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8bd7019d81a8d864cbbe5dc68eabba16, type: 3}
+  m_Name: ArcherOutpost
+  m_EditorClassIdentifier: Grimgrave.Runtime::Grimgrave.Core.TowerDefinition
+  type: 0
+  displayName: Archer Outpost
+  description: Looses arrows at the nearest threat to the chapel from a long way
+    off.
+  cost: 50
+  range: 18
+  damage: 14
+  attacksPerSecond: 1.2
+  maxHealth: 300
+  footprintRadius: 1.6
+  buildTime: 6
+  upgradeA:
+    displayName: Fire Arrows
+    description: Arrows burn for extra fire damage that ignores armor.
+  upgradeB:
+    displayName: Poison Arrows
+    description: Arrows sap 2% of the target's maximum health.
+  grantsWeapon: 1
+  weapon: 1

@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6dbe265386f1f05418585eec81da5de3, type: 3}
+  m_Name: VisualAssets
+  m_EditorClassIdentifier: Grimgrave.Runtime::Grimgrave.Core.VisualAssets
+  lit: {fileID: 2100000, guid: 63bb45e8b2560544481e78283f5a85ac, type: 2}
+  litPlain: {fileID: 2100000, guid: 1a1256b0cece21e4bb1ae3065b9b8c8a, type: 2}
+  ground: {fileID: 2100000, guid: 532ed312e32cc6049bbe4e10b74e6a6e, type: 2}
+  unlitOpaque: {fileID: 2100000, guid: 1e120c5693ae8994ab12aa974ab38d07, type: 2}
+  unlitTransparent: {fileID: 2100000, guid: 1d5040671d05ab941a1dcee1b1453724, type: 2}
+  unlitAdditive: {fileID: 2100000, guid: 2a5b9a725b5fdaf4e9cd7c7875765d8a, type: 2}
+  particleAdditive: {fileID: 2100000, guid: a45b8392cccebae4abed5fddd15ec9f1, type: 2}
+  particleAlpha: {fileID: 2100000, guid: 7ad3712efc93f614b86875a4fb017632, type: 2}
+  sky: {fileID: 2100000, guid: 659bcca73a2ab954aa88cd8c988a238c, type: 2}
+  noise: {fileID: 2800000, guid: 4fdfeccf2a592214eabbe86d05a492e4, type: 3}
+  softCircle: {fileID: 2800000, guid: 2f868f142394f874e921eb8bff41ae6c, type: 3}
+  smoke: {fileID: 2800000, guid: dc03aadd40343ce42a5ed482b697aa5f, type: 3}
+  font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

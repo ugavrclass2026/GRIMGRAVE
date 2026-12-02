@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1601654902c70544935e8dc9073366f, type: 3}
+  m_Name: Balance
+  m_EditorClassIdentifier: Grimgrave.Runtime::Grimgrave.Core.BalanceSettings
+  startingGold: 200
+  passiveGoldPerSecond: 3
+  goldMineBonusPerSecond: 2
+  betterMiningBonusPerSecond: 2
+  upgradeCost: 100
+  firstWaveDelay: 30
+  timeBetweenWaves: 20
+  spawnInterval: 0.6
+  maxAliveEnemies: 140
+  baseWaveBudget: 6
+  waveBudgetLinear: 3
+  waveBudgetQuadratic: 0.2
+  groupCostPerDifficulty: 6
+  healthScalePerWave: 0.06
+  groupSizeScalePerWave: 0.04
+  wavesPerExtraSpawnPoint: 3
+  maxSpawnPoints: 4
+  coreHealth: 4000
+  coreRadius: 4
+  constructionRadius: 5
+  upgradeBuildTime: 5
+  repairPerSecond: 10
+  moveStartupTime: 3
+  ruinFootprintRadius: 1.8
+  fireArrowDamage: 6
+  poisonMaxHealthFraction: 0.02
+  wallDamageReduction: 0.4
+  strongerWallsReduction: 0.2
+  largerWallsRangeBonus: 6
+  tarSlow: 0.4
+  stickyTarSlow: 0.65
+  tarDuration: 6
+  largeNozzleRateMultiplier: 1.5
+  largeNozzleRangeBonus: 3
+  scorcherMaxTargets: 5
+  biggerSprayMaxTargets: 10
+  biggerSprayRangeBonus: 2.5
+  stickyFireDamagePerSecond: 4
+  stickyFireDuration: 3
+  warMineDamageBonus: 0.2
+  sharperWeaponsBonus: 0.35
+  soothingHealPerSecond: 5
+  soothingTeleportRechargeMultiplier: 2
+  cleansingArmorMultiplier: 0.4
+  finisherIntervalMultiplier: 2
+  piercerDamageMultiplier: 0.65
+  piercerExtraTargets: 2
+  trooperHealth: 150
+  respawnTime: 15
+  teleportCooldown: 3
+  teleportRange: 10
+  baseWeaponSlots: 1
+  eventChancePerWave: 0.4
+  firstEventWave: 2
+  goldChestLifetime: 30
+  goldChestBaseReward: 150
+  goldChestRewardPerWave: 25
+  tombstoneHealth: 200
+  tombstoneSpawnInterval: 10
+  tombstoneSpawnCount: 2
+  ratCount: 6
+  ratHealth: 12
+  ratDrainPerSecond: 3
+  idolHealth: 150

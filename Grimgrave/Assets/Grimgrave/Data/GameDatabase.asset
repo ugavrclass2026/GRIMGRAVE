@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c694e4eefe64e3549a69b16354701afa, type: 3}
+  m_Name: GameDatabase
+  m_EditorClassIdentifier: Grimgrave.Runtime::Grimgrave.Core.GameDatabase
+  balance: {fileID: 11400000, guid: 269f654366a45d146bea900079772721, type: 2}
+  visuals: {fileID: 11400000, guid: b80c438035c23204487efe96d62482c7, type: 2}
+  enemies:
+  - {fileID: 11400000, guid: 0148a4467890f7a468d132274e69934a, type: 2}
+  - {fileID: 11400000, guid: 7a6a41a5ce62bae4f990b85934210af6, type: 2}
+  - {fileID: 11400000, guid: 51e914bbe07db3144a8e560845355f28, type: 2}
+  - {fileID: 11400000, guid: 67c7e5d01d773ab40b4936a99fed9b8b, type: 2}
+  - {fileID: 11400000, guid: b5b61027ec633e045a86633ef4a8a57f, type: 2}
+  - {fileID: 11400000, guid: 771d023c8b5407e41a7c34a0c81a6e10, type: 2}
+  towers:
+  - {fileID: 11400000, guid: 8e3f57e802eafdf40ab6a1a15e51a95b, type: 2}
+  - {fileID: 11400000, guid: 159b6315391abfa498ed83cfc8b9035c, type: 2}
+  - {fileID: 11400000, guid: 906837dccaf833c409b6834acfd974fd, type: 2}
+  - {fileID: 11400000, guid: 62af46bacead09d4cb2a272c1929a731, type: 2}
+  - {fileID: 11400000, guid: a1e30c0c014afa84a89d0def4e4d9c8c, type: 2}
+  - {fileID: 11400000, guid: 317fecf05611afd4383e9bc8a176711d, type: 2}
+  - {fileID: 11400000, guid: 74fba01341081d346975bca04ea9d7bf, type: 2}
+  - {fileID: 11400000, guid: 9caa6762e20c9414b826edd63583db9c, type: 2}
+  weapons:
+  - {fileID: 11400000, guid: c39d8746bc542204d89bdd96dfcdc46f, type: 2}
+  - {fileID: 11400000, guid: 657f9911bc702a84e805534d9bbcd705, type: 2}
+  - {fileID: 11400000, guid: 59cc617cfaf3734439591b1c6fda90c5, type: 2}
+  - {fileID: 11400000, guid: f5514ee04bfdf0a4f95c133b72bb8fd5, type: 2}
+  - {fileID: 11400000, guid: 6a00506476f4a15448e7a8af48ff7c7d, type: 2}
+  - {fileID: 11400000, guid: 23b593f7f94a7474bae91ee70acce288, type: 2}

@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8bd7019d81a8d864cbbe5dc68eabba16, type: 3}
+  m_Name: HolyFountain
+  m_EditorClassIdentifier: Grimgrave.Runtime::Grimgrave.Core.TowerDefinition
+  type: 6
+  displayName: Holy Fountain
+  description: Constantly sears every enemy within its wide radius.
+  cost: 150
+  range: 12
+  damage: 3
+  attacksPerSecond: 4
+  maxHealth: 300
+  footprintRadius: 1.8
+  buildTime: 6
+  upgradeA:
+    displayName: Soothing Aura
+    description: Heals the trooper and speeds their teleport within range.
+  upgradeB:
+    displayName: Cleansing Aura
+    description: Strips armor from every enemy within range.
+  grantsWeapon: 1
+  weapon: 4

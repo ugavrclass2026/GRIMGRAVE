@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd7705695aa1ca948b7d30e835dacdb0, type: 3}
+  m_Name: HolyWater
+  m_EditorClassIdentifier: Grimgrave.Runtime::Grimgrave.Core.WeaponDefinition
+  type: 4
+  displayName: Holy Water
+  description: Throw at enemies, or at your own feet to heal and recharge your teleport.
+  damage: 15
+  cooldown: 5
+  range: 2.5
+  projectileSpeed: 0
+  aiRange: 8
+  aiDamagePerSecond: 6
