@@ -23,7 +23,7 @@ namespace Grimgrave.Towers
         public bool IsAlive => !Health.IsDepleted;
 
         /// <summary>Where the trooper's weapon rack stands, just outside the chapel door.</summary>
-        public Vector3 RackPosition => new Vector3(0f, 0f, Radius + 1.6f);
+        public Vector3 RackPosition => FieldLayout.Armory.position;
 
         public event Action Damaged;
 
@@ -38,9 +38,6 @@ namespace Grimgrave.Towers
             obstacle.center = Vector3.up * 3f;
             obstacle.carving = true;
             obstacle.carveOnlyStationary = true;
-
-            if (Game.LocalRole == PlayerRole.Trooper)
-                VisualFactory.CreateMesh("Chapel", ModelLibrary.CentralTower(), transform, null, Layers.Field);
         }
 
         public Vector3 GetAttackPoint(Vector3 attacker)

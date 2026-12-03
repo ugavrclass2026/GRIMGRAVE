@@ -18,6 +18,10 @@ namespace Grimgrave.Audio
         private static readonly Dictionary<AudioSource, SoundId> Playing = new Dictionary<AudioSource, SoundId>();
         private static Transform root;
         private static int nextSource;
+        private static bool listeningForVolume;
+
+        /// <summary>Raised whenever a one-shot sound starts, so tools (such as trailer capture) can observe the mix.</summary>
+        public static event Action<AudioSource> Played;
 
         /// <summary>Set by the commander so field positions can be projected onto the map.</summary>
         public static Func<Vector3, Vector3> FieldToMap { get; set; }
@@ -39,7 +43,11 @@ namespace Grimgrave.Audio
                 Sources.Add(source);
             }
             AudioListener.volume = GameSettings.Volume;
-            GameSettings.Changed += () => AudioListener.volume = GameSettings.Volume;
+            if (!listeningForVolume)
+            {
+                listeningForVolume = true;
+                GameSettings.Changed += () => AudioListener.volume = GameSettings.Volume;
+            }
             return true;
         }
 
@@ -77,6 +85,7 @@ namespace Grimgrave.Audio
             source.transform.position = position ?? Vector3.zero;
             source.Play();
             Playing[source] = id;
+            Played?.Invoke(source);
             return source;
         }
 

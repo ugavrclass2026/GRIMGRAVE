@@ -4,20 +4,16 @@ using System.Linq;
 using Grimgrave.Core;
 using TMPro;
 using UnityEditor;
-using UnityEditor.Build;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
-using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace Grimgrave.EditorTools
 {
     /// <summary>
-    /// One-click project setup: layers, generated textures and materials, definition assets, both scenes,
-    /// and Quest-ready player, XR and rendering settings. Safe to run repeatedly; existing definition assets
-    /// keep their tuned values.
+    /// One-click project setup: layers, generated textures and materials, definition assets and Quest-ready
+    /// player, XR and rendering settings. Safe to run repeatedly: tuned definition assets keep their values, and
+    /// the scenes are only generated if they do not exist yet (see <see cref="SceneBaker"/>).
     /// </summary>
     public static class ProjectSetup
     {
@@ -25,7 +21,6 @@ namespace Grimgrave.EditorTools
         private const string DataFolder = Root + "/Data";
         private const string MaterialFolder = Root + "/Materials";
         private const string TextureFolder = Root + "/Textures";
-        private const string SceneFolder = Root + "/Scenes";
         private const string TmpEssentialsFont = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset";
 
         [MenuItem("Grimgrave/Set Up Project", priority = 0)]
@@ -41,7 +36,8 @@ namespace Grimgrave.EditorTools
             var visuals = CreateVisualAssets();
             CreateDatabase(visuals);
             AssetDatabase.SaveAssets();
-            CreateScenes();
+            if (SceneBaker.ScenesExist) SceneBaker.EnsureBuildSettings();
+            else SceneBaker.Bake();
             QuestSettings.Apply();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -81,6 +77,7 @@ namespace Grimgrave.EditorTools
             var noise = SaveTexture("Noise", TextureGenerator.TileableNoise(256), false, TextureWrapMode.Repeat);
             var soft = SaveTexture("SoftCircle", TextureGenerator.SoftCircle(64), true, TextureWrapMode.Clamp);
             var smoke = SaveTexture("Smoke", TextureGenerator.SmokePuff(128), true, TextureWrapMode.Clamp);
+            var flames = SaveTexture("FlameSheet", TextureGenerator.FlameSheet(512), true, TextureWrapMode.Clamp);
 
             var lit = Shader.Find("Grimgrave/Lit");
             var unlit = Shader.Find("Grimgrave/Unlit");
@@ -125,6 +122,13 @@ namespace Grimgrave.EditorTools
                 m.SetTexture("_BaseMap", smoke);
                 m.SetFloat("_Cull", (float)CullMode.Off);
             });
+            visuals.particleFire = SaveMaterial("ParticleFire", unlit, m =>
+            {
+                Blend(m, BlendMode.SrcAlpha, BlendMode.One, false, 3110, 2f);
+                m.SetTexture("_BaseMap", flames);
+                m.SetFloat("_Cull", (float)CullMode.Off);
+            });
+            visuals.flameSheet = flames;
             visuals.sky = SaveMaterial("Sky", sky, m => { });
 
             visuals.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(TmpEssentialsFont);
@@ -214,32 +218,6 @@ namespace Grimgrave.EditorTools
             asset = ScriptableObject.CreateInstance<T>();
             AssetDatabase.CreateAsset(asset, path);
             return asset;
-        }
-
-        // ---- Scenes -----------------------------------------------------------------------------
-
-        private static void CreateScenes()
-        {
-            EnsureFolder(SceneFolder);
-            string menu = CreateScene(GameSession.MenuScene, typeof(MenuBootstrap));
-            string game = CreateScene(GameSession.GameScene, typeof(GameBootstrap));
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(menu, true), new EditorBuildSettingsScene(game, true) };
-            EditorSceneManager.OpenScene(menu);
-        }
-
-        private static string CreateScene(string name, Type bootstrap)
-        {
-            string path = $"{SceneFolder}/{name}.unity";
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            // Loaded after the new scene: opening a scene can unload in-memory references to assets.
-            var database = AssetDatabase.LoadAssetAtPath<GameDatabase>($"{DataFolder}/GameDatabase.asset");
-            var go = new GameObject("Bootstrap");
-            var component = go.AddComponent(bootstrap);
-            var serialized = new SerializedObject(component);
-            serialized.FindProperty("database").objectReferenceValue = database;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            EditorSceneManager.SaveScene(scene, path);
-            return path;
         }
 
         // ---- Helpers ----------------------------------------------------------------------------

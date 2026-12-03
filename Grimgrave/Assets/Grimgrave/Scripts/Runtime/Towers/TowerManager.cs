@@ -29,7 +29,7 @@ namespace Grimgrave.Towers
         /// <summary>Raised when the commander's order at a site needs the trooper.</summary>
         public event Action<TowerSite> WorkRequested;
 
-        public void Initialize(Vector3[] ruinPositions)
+        public void Initialize(IReadOnlyList<Pose> ruins)
         {
             var coreObject = new GameObject("Central Tower") { layer = Layers.Field };
             coreObject.transform.SetParent(transform, false);
@@ -39,12 +39,11 @@ namespace Grimgrave.Towers
             Walls = new GameObject("Walls").AddComponent<WallNetwork>();
             Walls.transform.SetParent(transform, false);
 
-            for (int i = 0; i < ruinPositions.Length; i++)
+            for (int i = 0; i < ruins.Count; i++)
             {
                 var go = new GameObject($"Site {i + 1}") { layer = Layers.Field };
                 go.transform.SetParent(transform, false);
-                go.transform.position = ruinPositions[i];
-                go.transform.rotation = Quaternion.LookRotation(-ruinPositions[i]);
+                go.transform.SetPositionAndRotation(ruins[i].position, ruins[i].rotation);
                 var site = go.AddComponent<TowerSite>();
                 site.Initialize(i, i);
                 site.Changed += HandleSiteChanged;

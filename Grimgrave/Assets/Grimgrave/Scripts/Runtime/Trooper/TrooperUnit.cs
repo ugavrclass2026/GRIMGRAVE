@@ -121,8 +121,8 @@ namespace Grimgrave.Trooper
             IsDead = false;
             Health.Reset(Game.Balance.trooperHealth);
             TeleportCharge = 1f;
-            Body.Respawn(FieldLayout.TrooperSpawn);
-            SoundPlayer.PlayAt(SoundId.Respawn, FieldLayout.TrooperSpawn + Vector3.up * 1.5f, 0.8f);
+            Body.Respawn(FieldLayout.TrooperSpawn.position);
+            SoundPlayer.PlayAt(SoundId.Respawn, FieldLayout.TrooperSpawn.position + Vector3.up * 1.5f, 0.8f);
             Respawned?.Invoke();
         }
     }

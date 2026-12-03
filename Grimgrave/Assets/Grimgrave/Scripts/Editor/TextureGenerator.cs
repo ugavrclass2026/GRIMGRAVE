@@ -65,6 +65,46 @@ namespace Grimgrave.EditorTools
             return texture;
         }
 
+        /// <summary>
+        /// A 4x4 sheet of flickering flame tongues: a teardrop that narrows to a licking tip, carved by scrolling
+        /// noise so every frame differs. Brightness is stored in both colour and alpha so the hot core stays bright
+        /// while the particle's colour gradient tints it.
+        /// </summary>
+        public static Texture2D FlameSheet(int size)
+        {
+            const int tiles = 4;
+            int tile = size / tiles;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var pixels = new Color[size * size];
+            for (int frame = 0; frame < tiles * tiles; frame++)
+            {
+                int ox = frame % tiles * tile;
+                // Texture rows run bottom-up; frame 0 is the top-left tile, as the particle system expects.
+                int oy = (tiles - 1 - frame / tiles) * tile;
+                float scroll = frame * 0.37f;
+                for (int y = 0; y < tile; y++)
+                for (int x = 0; x < tile; x++)
+                {
+                    float u = (x + 0.5f) / tile * 2f - 1f;
+                    float v = (y + 0.5f) / tile;
+                    // Teardrop: wide and round at the base, tapering to a tip, with the tip swaying per frame.
+                    float sway = Mathf.Sin(v * 5f + frame * 0.9f) * 0.12f * v;
+                    float width = Mathf.Lerp(0.62f, 0.02f, Mathf.Pow(v, 0.85f)) * (v < 0.18f ? Mathf.Sqrt(v / 0.18f) : 1f);
+                    float edge = 1f - Mathf.Abs(u - sway) / Mathf.Max(width, 0.001f);
+                    float turbulence = Mathf.PerlinNoise(u * 2.6f + 11f, v * 3.2f - scroll * 2f) * 0.75f +
+                                       Mathf.PerlinNoise(u * 6f + 3f, v * 7f - scroll * 3.3f) * 0.35f;
+                    float body = Mathf.Clamp01(edge * 1.6f - (1f - turbulence) * 0.9f * v - 0.08f);
+                    float core = Mathf.Clamp01(edge * 2.2f - v * 1.6f - 0.4f);
+                    float intensity = Mathf.Clamp01(body * 0.75f + core * 0.6f);
+                    intensity = Mathf.SmoothStep(0f, 1f, intensity);
+                    pixels[(oy + y) * size + ox + x] = new Color(intensity, intensity, intensity, intensity);
+                }
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return texture;
+        }
+
         /// <summary>A billowy, uneven puff for smoke, dust and fog.</summary>
         public static Texture2D SmokePuff(int size)
         {

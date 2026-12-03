@@ -13,12 +13,14 @@ using UnityEngine.AI;
 namespace Grimgrave.Core
 {
     /// <summary>
-    /// Builds a match from nothing: simulation managers, the battlefield, and the local player's role with an
-    /// AI companion filling the other one.
+    /// Starts a match: creates the simulation managers, reads the scene's baked layout, and sets up the local
+    /// player's role with an AI companion filling the other one.
     /// </summary>
     public sealed class GameBootstrap : MonoBehaviour
     {
         [SerializeField] private GameDatabase database;
+        [Tooltip("The scene's editable scenery and gameplay markers.")]
+        [SerializeField] private SceneLayout layout;
 
         private NavMeshDataInstance navMesh;
 
@@ -37,16 +39,25 @@ namespace Grimgrave.Core
             var pings = systems.AddComponent<PingSystem>();
             Game.Register(manager, economy, enemies, towers, waves, events, pings);
 
+            if (layout == null)
+            {
+                Debug.LogWarning("[Grimgrave] Game scene has no baked layout; generating one. Use Grimgrave > Rebuild Scenes.");
+                layout = SceneComposer.ComposeGameScene();
+            }
+            FieldLayout.Apply(layout);
+            bool playingTrooper = Game.LocalRole == PlayerRole.Trooper;
+            if (layout.FieldScenery != null) layout.FieldScenery.SetActive(playingTrooper);
+            if (layout.StrategyRoom != null) layout.StrategyRoom.SetActive(!playingTrooper);
+
             BuildNavMesh();
-            towers.Initialize(FieldLayout.RuinPositions());
+            towers.Initialize(FieldLayout.Ruins);
 
             var trooper = new GameObject("Trooper").AddComponent<TrooperUnit>();
             Game.RegisterTrooper(trooper);
 
-            if (Game.LocalRole == PlayerRole.Trooper)
+            if (playingTrooper)
             {
                 EnvironmentController.Create(EnvironmentController.Mood.Graveyard);
-                FieldBuilder.Build(transform);
                 foreach (var site in towers.Sites)
                     site.gameObject.AddComponent<TowerSiteVisual>().Initialize(site);
                 PlayerTrooperController.Create(trooper);
@@ -56,7 +67,7 @@ namespace Grimgrave.Core
             {
                 EnvironmentController.Create(EnvironmentController.Mood.StrategyRoom);
                 AITrooper.Create(trooper);
-                CommanderController.Create();
+                CommanderController.Create(layout);
             }
         }
 

@@ -25,7 +25,7 @@ namespace Grimgrave.Towers
         private float recoil;
 
         public bool HasMuzzle => turret != null && site.IsBuilt;
-        public Vector3 MuzzlePosition => turret.TransformPoint(model.Muzzle);
+        public Vector3 MuzzlePosition => HasMuzzle ? turret.TransformPoint(model.Muzzle) : transform.position + Vector3.up * 2f;
 
         public void Initialize(TowerSite owner)
         {
@@ -66,6 +66,7 @@ namespace Grimgrave.Towers
                 }
                 subscribedBehaviour = site.Behaviour;
                 subscribedBehaviour.Fired += HandleFired;
+                AddStandingFires();
             }
 
             TowerDefinition pending = site.State == SiteState.Ordered ? site.PendingDefinition : null;
@@ -79,6 +80,15 @@ namespace Grimgrave.Towers
                 beacon = VisualFactory.CreateMesh("Beacon", ModelLibrary.Beacon(), transform, Effects.BeaconMaterial(Palette.Holy), Layers.Field);
                 beacon.transform.localScale = new Vector3(1.4f, 40f, 1.4f);
             }
+        }
+
+        /// <summary>Pilot flames that burn while the tower stands: the scorcher's maw and the fire-arrow brazier.</summary>
+        private void AddStandingFires()
+        {
+            if (site.Definition.type == TowerType.Scorcher && turret != null)
+                Effects.CreateFire(turret, model.Muzzle + new Vector3(0f, -0.05f, -0.1f), 0.28f, Layers.Field, smoke: false, autoPlay: true);
+            else if (site.Definition.type == TowerType.ArcherOutpost && site.Upgrade == UpgradePath.A)
+                Effects.CreateFire(body.transform, new Vector3(0.75f, 4.45f, 0.75f), 0.35f, Layers.Field, smoke: true, autoPlay: true);
         }
 
         private void DestroyChild(ref GameObject child)

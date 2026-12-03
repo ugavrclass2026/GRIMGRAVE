@@ -273,53 +273,109 @@ namespace Grimgrave.Visuals
         private static void Gargoyle(EnemyModel model)
         {
             Color stone = Palette.GargoyleStone;
+            Color dark = stone * 0.78f;
+            Color claw = Palette.Bone * 0.85f;
+
             foreach (float side in new[] { -1f, 1f })
             {
-                AddPart(model, "Gargoyle.Leg", new Vector3(side * 0.18f, 0.7f, -0.05f), side < 0 ? PartRole.LegLeft : PartRole.LegRight, b =>
+                // Digitigrade legs: thick thigh, backward-bent shin, long clawed foot.
+                AddPart(model, "Gargoyle.Leg", new Vector3(side * 0.2f, 0.72f, -0.08f), side < 0 ? PartRole.LegLeft : PartRole.LegRight, b =>
                 {
-                    b.Beam(Vector3.zero, new Vector3(0, -0.3f, 0.2f), 0.11f, 0.08f, 5, stone);
-                    b.Beam(new Vector3(0, -0.3f, 0.2f), new Vector3(0, -0.66f, -0.02f), 0.08f, 0.06f, 5, stone);
-                    b.Box(new Vector3(0, -0.68f, 0.06f), new Vector3(0.16f, 0.06f, 0.24f), stone * 0.8f);
+                    Vector3 knee = new Vector3(side * 0.04f, -0.28f, 0.22f);
+                    Vector3 hock = new Vector3(side * 0.03f, -0.52f, -0.08f);
+                    Vector3 foot = new Vector3(side * 0.03f, -0.7f, 0.06f);
+                    b.Sphere(Vector3.zero, new Vector3(0.13f, 0.15f, 0.15f), 3, 7, stone);
+                    b.Beam(Vector3.zero, knee, 0.12f, 0.08f, 7, stone);
+                    b.Beam(knee, hock, 0.075f, 0.055f, 6, dark);
+                    b.Beam(hock, foot, 0.055f, 0.045f, 6, dark);
+                    for (int toe = -1; toe <= 1; toe++)
+                        b.Beam(foot, foot + new Vector3(toe * 0.05f, -0.02f, 0.13f), 0.025f, 0.004f, 4, claw);
                 });
             }
-            AddPart(model, "Gargoyle.Body", new Vector3(0, 0.7f, 0), PartRole.Body, b =>
+
+            AddPart(model, "Gargoyle.Body", new Vector3(0, 0.72f, 0), PartRole.Body, b =>
             {
-                b.Push(new Vector3(0, 0.05f, 0), Quaternion.Euler(35f, 0, 0));
-                b.Box(new Vector3(0, 0.32f, 0), new Vector3(0.55f, 0.65f, 0.36f), stone);
-                b.Box(new Vector3(0, 0.3f, 0.17f), new Vector3(0.38f, 0.4f, 0.06f), stone * 0.85f);
+                // A hunched, barrel-chested torso leaning forward over the hips.
+                b.Sphere(new Vector3(0, 0.08f, -0.05f), new Vector3(0.22f, 0.2f, 0.2f), 4, 8, dark);
+                b.Sphere(new Vector3(0, 0.36f, 0.08f), new Vector3(0.27f, 0.26f, 0.24f), 4, 9, stone);
+                b.Sphere(new Vector3(0, 0.36f, 0.2f), new Vector3(0.19f, 0.2f, 0.12f), 3, 8, stone * 1.08f);
+                b.Sphere(new Vector3(0, 0.5f, -0.06f), new Vector3(0.24f, 0.16f, 0.2f), 3, 8, dark);
+                foreach (float side in new[] { -1f, 1f })
+                    b.Sphere(new Vector3(side * 0.26f, 0.5f, 0.12f), new Vector3(0.12f, 0.11f, 0.12f), 3, 7, stone);
+                for (int i = 0; i < 4; i++)
+                    b.Cone(new Vector3(0, 0.6f - i * 0.12f, -0.2f - i * 0.02f), 0.035f, 0.09f, 4, dark);
+                // Tail: tapering segments curling behind, ending in a barb.
+                Vector3 previous = new Vector3(0, 0.0f, -0.18f);
+                for (int i = 1; i <= 6; i++)
+                {
+                    float t = i / 6f;
+                    Vector3 point = new Vector3(Mathf.Sin(t * 2.2f) * 0.12f, -0.25f * t + Mathf.Sin(t * 3f) * 0.05f, -0.18f - t * 0.75f);
+                    b.Beam(previous, point, Mathf.Lerp(0.06f, 0.02f, t - 1f / 6f), Mathf.Lerp(0.06f, 0.015f, t), 5, dark);
+                    previous = point;
+                }
+                b.Push(previous, Quaternion.Euler(-100f, 0, 0));
+                b.Cone(Vector3.zero, 0.05f, 0.12f, 4, claw);
                 b.Pop();
-                b.Beam(new Vector3(0, 0.05f, -0.15f), new Vector3(0, -0.4f, -0.7f), 0.07f, 0.02f, 4, stone);
             });
-            AddPart(model, "Gargoyle.Head", new Vector3(0, 1.25f, 0.35f), PartRole.Head, b =>
+
+            AddPart(model, "Gargoyle.Head", new Vector3(0, 1.32f, 0.3f), PartRole.Head, b =>
             {
-                b.Box(Vector3.zero, new Vector3(0.28f, 0.26f, 0.3f), stone);
-                b.Box(new Vector3(0, -0.06f, 0.18f), new Vector3(0.2f, 0.14f, 0.16f), stone * 0.9f);
-                b.Box(new Vector3(-0.07f, 0.04f, 0.155f), new Vector3(0.05f, 0.03f, 0.02f), Palette.Ember, 4f);
-                b.Box(new Vector3(0.07f, 0.04f, 0.155f), new Vector3(0.05f, 0.03f, 0.02f), Palette.Ember, 4f);
-                b.Beam(new Vector3(0.1f, 0.12f, -0.02f), new Vector3(0.2f, 0.38f, -0.18f), 0.05f, 0f, 4, Palette.Bone);
-                b.Beam(new Vector3(-0.1f, 0.12f, -0.02f), new Vector3(-0.2f, 0.38f, -0.18f), 0.05f, 0f, 4, Palette.Bone);
+                b.Sphere(new Vector3(0, 0, -0.02f), new Vector3(0.14f, 0.13f, 0.15f), 4, 8, stone);
+                b.Sphere(new Vector3(0, -0.04f, 0.13f), new Vector3(0.09f, 0.075f, 0.1f), 3, 7, stone * 1.05f);
+                b.Sphere(new Vector3(0, -0.1f, 0.1f), new Vector3(0.075f, 0.04f, 0.08f), 3, 6, dark);
+                b.Box(new Vector3(0, 0.055f, 0.08f), new Vector3(0.2f, 0.035f, 0.07f), Quaternion.Euler(-12f, 0, 0), dark);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    b.Sphere(new Vector3(side * 0.055f, 0.02f, 0.12f), new Vector3(0.025f, 0.018f, 0.012f), 2, 5, Palette.Ember, 4f);
+                    b.Beam(new Vector3(side * 0.08f, 0.08f, -0.04f), new Vector3(side * 0.16f, 0.2f, -0.14f), 0.035f, 0.02f, 5, claw);
+                    b.Beam(new Vector3(side * 0.16f, 0.2f, -0.14f), new Vector3(side * 0.15f, 0.3f, -0.26f), 0.02f, 0f, 5, claw);
+                    b.Beam(new Vector3(side * 0.12f, 0.0f, -0.05f), new Vector3(side * 0.22f, 0.04f, -0.1f), 0.03f, 0f, 4, dark);
+                    b.Beam(new Vector3(side * 0.03f, -0.11f, 0.17f), new Vector3(side * 0.035f, -0.16f, 0.17f), 0.012f, 0f, 3, claw);
+                }
             });
+
             foreach (float side in new[] { -1f, 1f })
             {
-                AddPart(model, "Gargoyle.Arm", new Vector3(side * 0.32f, 1.1f, 0.22f), side < 0 ? PartRole.ArmLeft : PartRole.ArmRight, b =>
+                AddPart(model, "Gargoyle.Arm", new Vector3(side * 0.3f, 1.2f, 0.18f), side < 0 ? PartRole.ArmLeft : PartRole.ArmRight, b =>
                 {
-                    b.Beam(Vector3.zero, new Vector3(side * 0.08f, -0.35f, 0.3f), 0.08f, 0.06f, 5, stone);
-                    for (int f = 0; f < 3; f++)
-                        b.Beam(new Vector3(side * 0.08f, -0.35f, 0.3f), new Vector3(side * (0.03f + f * 0.05f), -0.48f, 0.42f), 0.02f, 0f, 3, Palette.Bone);
+                    Vector3 elbow = new Vector3(side * 0.08f, -0.24f, 0.08f);
+                    Vector3 wrist = new Vector3(side * 0.06f, -0.42f, 0.3f);
+                    b.Beam(Vector3.zero, elbow, 0.08f, 0.065f, 6, stone);
+                    b.Sphere(elbow, Vector3.one * 0.06f, 2, 6, stone);
+                    b.Beam(elbow, wrist, 0.06f, 0.045f, 6, dark);
+                    for (int f = -1; f <= 1; f++)
+                        b.Beam(wrist, wrist + new Vector3(side * 0.02f + f * 0.035f, -0.08f, 0.1f), 0.02f, 0.003f, 4, claw);
                 });
-                AddPart(model, "Gargoyle.Wing", new Vector3(side * 0.18f, 1.15f, -0.15f), side < 0 ? PartRole.WingLeft : PartRole.WingRight, b =>
+
+                AddPart(model, "Gargoyle.Wing", new Vector3(side * 0.18f, 1.24f, -0.12f), side < 0 ? PartRole.WingLeft : PartRole.WingRight, b =>
                 {
-                    Vector3 elbow = new Vector3(side * 0.6f, 0.35f, -0.15f);
-                    Vector3 tip = new Vector3(side * 1.25f, 0.2f, -0.2f);
-                    b.Beam(Vector3.zero, elbow, 0.05f, 0.04f, 4, stone);
-                    b.Beam(elbow, tip, 0.04f, 0.01f, 4, stone);
-                    Color membrane = new Color(0.24f, 0.22f, 0.25f);
-                    Vector3 lower = new Vector3(side * 0.9f, -0.55f, -0.2f);
-                    Vector3 root = new Vector3(side * 0.1f, -0.45f, -0.1f);
-                    b.Quad(Vector3.zero, elbow, lower, root, Vector3.back, membrane);
-                    b.Quad(Vector3.zero, elbow, lower, root, Vector3.forward, membrane);
-                    b.Triangle(elbow, tip, lower, Vector3.back, membrane);
-                    b.Triangle(elbow, tip, lower, Vector3.forward, membrane);
+                    // A bat-like wing: an arm bone with three finger struts and membrane stretched between them.
+                    Vector3 elbow = new Vector3(side * 0.5f, 0.3f, -0.12f);
+                    Vector3 wrist = new Vector3(side * 0.95f, 0.38f, -0.18f);
+                    Vector3[] tips =
+                    {
+                        new Vector3(side * 1.45f, 0.15f, -0.22f),
+                        new Vector3(side * 1.25f, -0.35f, -0.24f),
+                        new Vector3(side * 0.8f, -0.6f, -0.22f)
+                    };
+                    Vector3 root = new Vector3(side * 0.08f, -0.42f, -0.06f);
+                    b.Beam(Vector3.zero, elbow, 0.055f, 0.045f, 6, stone);
+                    b.Beam(elbow, wrist, 0.045f, 0.035f, 6, stone);
+                    b.Cone(wrist, 0.04f, 0.12f, 4, claw);
+                    foreach (var tip in tips)
+                        b.Beam(wrist, tip, 0.025f, 0.008f, 4, dark);
+
+                    Color membrane = new Color(0.22f, 0.2f, 0.24f);
+                    void Panel(Vector3 a, Vector3 c, Vector3 d)
+                    {
+                        b.Triangle(a, c, d, Vector3.back, membrane);
+                        b.Triangle(a, c, d, Vector3.forward, membrane);
+                    }
+                    Panel(wrist, tips[0], tips[1] * 0.97f + Vector3.up * 0.06f);
+                    Panel(wrist, tips[1], tips[2] * 0.97f + Vector3.up * 0.05f);
+                    Panel(wrist, tips[2], root);
+                    Panel(Vector3.zero, elbow, root);
+                    Panel(elbow, wrist, root);
                 });
             }
         }

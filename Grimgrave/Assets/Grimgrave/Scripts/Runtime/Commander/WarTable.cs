@@ -19,26 +19,31 @@ namespace Grimgrave.Commander
         /// <summary>Gap between the player's head and the near edge after recentring.</summary>
         private const float NearEdgeDistance = 0.32f;
 
-        private Transform top;
-        private Transform legs;
-        private TextMeshPro intel;
-        private TextMeshPro status;
+        [SerializeField] private Transform top;
+        [SerializeField] private Transform legs;
+        [SerializeField] private TextMeshPro intel;
+        [SerializeField] private TextMeshPro status;
         private readonly StringBuilder builder = new StringBuilder();
         private float refreshTimer;
+        private bool initialized;
 
         /// <summary>The table-top surface; children sit exactly on the real table.</summary>
         public Transform Top => top;
         public MapView Map { get; private set; }
 
-        public static WarTable Create(Transform parent)
+        /// <summary>
+        /// Builds the table's furniture: slab, legs, candles and the two ledger boards. Used when baking the
+        /// Game scene, so the result can be edited by hand.
+        /// </summary>
+        public static WarTable Build(Transform parent)
         {
             var go = VisualFactory.CreateEmpty("War Table", parent, Layers.Commander);
             var table = go.AddComponent<WarTable>();
-            table.Build();
+            table.BuildFurniture();
             return table;
         }
 
-        private void Build()
+        private void BuildFurniture()
         {
             top = VisualFactory.CreateEmpty("Top", transform, Layers.Commander).transform;
             var slab = new MeshBuilder();
@@ -56,10 +61,7 @@ namespace Grimgrave.Commander
             VisualFactory.CreateMesh("Slab", slab.Build("War Table Top"), top, null, Layers.Commander);
 
             foreach (var corner in new[] { new Vector3(-0.72f, 0, 0.45f), new Vector3(0.72f, 0, 0.45f) })
-            {
-                var flame = Effects.CreateAttached(EffectKind.CandleFlame, top, corner + Vector3.up * 0.195f, Layers.Commander);
-                flame.Play();
-            }
+                Effects.CreateCandleFlame(top, corner + Vector3.up * 0.2f, Layers.Commander);
             var candleLight = new GameObject("Candle Light") { layer = Layers.Commander }.AddComponent<Light>();
             candleLight.transform.SetParent(top, false);
             candleLight.transform.localPosition = new Vector3(0f, 0.45f, 0.1f);
@@ -72,16 +74,20 @@ namespace Grimgrave.Commander
             legs = VisualFactory.CreateEmpty("Legs", transform, Layers.Commander).transform;
             var legMesh = new MeshBuilder();
             foreach (var corner in new[] { new Vector3(-0.75f, 0, -0.48f), new Vector3(0.75f, 0, -0.48f), new Vector3(-0.75f, 0, 0.48f), new Vector3(0.75f, 0, 0.48f) })
-            {
                 legMesh.Cylinder(corner, 0.05f, 0.06f, 1f, 6, Palette.WoodDark);
-            }
             VisualFactory.CreateMesh("Legs", legMesh.Build("Table Legs"), legs, null, Layers.Commander);
-
-            Map = MapView.Create(top);
 
             intel = Ledger(new Vector3(-0.66f, 0.0f, -0.05f), "INCOMING");
             status = Ledger(new Vector3(0.66f, 0.0f, -0.05f), "THE CHAPEL");
+            ApplyHeight();
+        }
 
+        /// <summary>Brings the table to life for a match: the live war map and the calibrated height.</summary>
+        public void Initialize()
+        {
+            if (initialized) return;
+            initialized = true;
+            Map = MapView.Create(top);
             ApplyHeight();
             GameSettings.Changed += ApplyHeight;
         }
@@ -126,7 +132,7 @@ namespace Grimgrave.Commander
         private void Update()
         {
             refreshTimer -= Time.unscaledDeltaTime;
-            if (refreshTimer > 0f || Game.Manager == null) return;
+            if (!initialized || refreshTimer > 0f || Game.Manager == null) return;
             refreshTimer = 0.25f;
             intel.text = IntelText();
             status.text = StatusText();

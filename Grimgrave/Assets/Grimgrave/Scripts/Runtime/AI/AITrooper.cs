@@ -3,7 +3,6 @@ using Grimgrave.Commander;
 using Grimgrave.Core;
 using Grimgrave.Enemies;
 using Grimgrave.FieldEvents;
-using Grimgrave.Towers;
 using Grimgrave.Trooper;
 using Grimgrave.World;
 using UnityEngine;
@@ -40,10 +39,10 @@ namespace Grimgrave.AI
         public static AITrooper Create(TrooperUnit unit)
         {
             var go = new GameObject("AI Trooper") { layer = Layers.Field };
-            go.transform.position = FieldLayout.TrooperSpawn;
+            go.transform.position = FieldLayout.TrooperSpawn.position;
             var ai = go.AddComponent<AITrooper>();
             ai.unit = unit;
-            ai.destination = FieldLayout.TrooperSpawn;
+            ai.destination = FieldLayout.TrooperSpawn.position;
             unit.Initialize(ai);
             return ai;
         }
@@ -88,7 +87,7 @@ namespace Grimgrave.AI
             // 0. Badly hurt and under attack: fall back to the chapel door.
             if (unit.Health.Fraction < 0.3f && Game.Enemies.FindTarget(transform.position, 6f, TargetPriority.Closest) != null)
             {
-                destination = FieldLayout.TrooperSpawn;
+                destination = FieldLayout.TrooperSpawn.position;
                 return;
             }
 
@@ -144,7 +143,7 @@ namespace Grimgrave.AI
                 return;
             }
 
-            destination = FieldLayout.TrooperSpawn;
+            destination = FieldLayout.TrooperSpawn.position;
         }
 
         private IHittable FindEventTarget(FieldEvent fieldEvent)

@@ -1,0 +1,19 @@
+{
+    "name": "Grimgrave.Trailer",
+    "rootNamespace": "Grimgrave.Trailer",
+    "references": [
+        "Grimgrave.Runtime",
+        "Unity.TextMeshPro",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": ["UNITY_EDITOR"],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

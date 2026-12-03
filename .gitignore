@@ -68,3 +68,6 @@ mono_crash.*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Trailer footage captured in the editor
+Grimgrave/Trailer/

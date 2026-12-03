@@ -51,7 +51,8 @@ namespace Grimgrave.Trooper
         public static PlayerTrooperController Create(TrooperUnit unit)
         {
             int mask = ~((1 << Layers.Commander) | (1 << Layers.Interactable));
-            var rig = XRRig.Create("Trooper Rig", FieldLayout.TrooperSpawn, 180f, mask, false);
+            var spawn = FieldLayout.TrooperSpawn;
+            var rig = XRRig.Create("Trooper Rig", spawn.position, spawn.rotation.eulerAngles.y, mask, false);
             var controller = rig.gameObject.AddComponent<PlayerTrooperController>();
             controller.Build(rig, unit);
             return controller;
@@ -94,11 +95,12 @@ namespace Grimgrave.Trooper
             GameSettings.Changed += HandleSettingsChanged;
             Game.Manager.GameOver += HandleGameOver;
 
-            racks.Add(WeaponRack.Create(transform.parent, Game.Towers.Core.RackPosition, Quaternion.identity));
+            racks.Add(WeaponRack.Create(transform.parent, FieldLayout.Armory.position, FieldLayout.Armory.rotation));
             Game.Towers.SiteChanged += RefreshBarrackRacks;
 
             Equip();
             SoundPlayer.CreateLoop(SoundId.Wind, rig.Head, 0.35f, 1f, 1f, false).Play();
+            gameObject.AddComponent<Soundscape>();
         }
 
         // ---- ITrooperBody -----------------------------------------------------------------------
@@ -106,7 +108,7 @@ namespace Grimgrave.Trooper
         public void Respawn(Vector3 position)
         {
             rig.TeleportTo(position);
-            rig.FaceDirection(Vector3.back);
+            rig.FaceDirection(FieldLayout.TrooperSpawn.forward);
             overlay.SetDead(false);
             overlay.Blink();
             deathText.gameObject.SetActive(false);

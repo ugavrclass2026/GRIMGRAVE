@@ -12,7 +12,13 @@ namespace Grimgrave.Visuals
         private static readonly Dictionary<(Material, Color), Material> TintCache = new Dictionary<(Material, Color), Material>();
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
-        public static VisualAssets Assets => Game.Database.visuals;
+        private static VisualAssets editorAssets;
+
+        /// <summary>The shared visual assets: from the running game, or those supplied by an editor tool.</summary>
+        public static VisualAssets Assets => editorAssets != null ? editorAssets : Game.Database.visuals;
+
+        /// <summary>Lets editor tools build visuals without a running game.</summary>
+        public static void UseAssets(VisualAssets assets) => editorAssets = assets;
 
         public static GameObject CreateMesh(string name, Mesh mesh, Transform parent, Material material = null,
             int layer = 0)

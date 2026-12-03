@@ -20,12 +20,15 @@ namespace Grimgrave.Core
         public Material unlitAdditive;
         public Material particleAdditive;
         public Material particleAlpha;
+        [Tooltip("Additive material using the animated flame sheet (4x4 frames).")]
+        public Material particleFire;
         public Material sky;
 
         [Header("Textures")]
         public Texture2D noise;
         public Texture2D softCircle;
         public Texture2D smoke;
+        public Texture2D flameSheet;
 
         [Header("Text")]
         public TMP_FontAsset font;

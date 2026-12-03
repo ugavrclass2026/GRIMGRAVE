@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Grimgrave.Core;
 using Grimgrave.Visuals;
 using UnityEngine;
@@ -6,29 +5,45 @@ using UnityEngine;
 namespace Grimgrave.World
 {
     /// <summary>
-    /// Builds the battlefield the trooper stands in: a churchyard of graves and lanterns ringed by a dead,
-    /// fog-choked forest. Static scenery is merged into a handful of meshes to keep draw calls low on Quest.
+    /// Generates the battlefield scenery: a churchyard of graves and lanterns ringed by a dead, fog-choked forest.
+    /// Every tree, grave and prop is its own object, grouped by kind, so the baked scene can be edited by hand;
+    /// static batching merges them again in builds.
     /// </summary>
     public static class FieldBuilder
     {
         private const float GroundExtent = 95f;
         private const int GroundResolution = 96;
-        private const int ForestChunks = 8;
+        private const int TreeCount = 520;
 
-        public static void Build(Transform root)
+        public static GameObject Build(Transform parent)
         {
-            var field = VisualFactory.CreateEmpty("Field", root, Layers.Field).transform;
+            var field = VisualFactory.CreateEmpty("Field Scenery", parent, Layers.Field);
             var random = new System.Random(4242);
 
-            var ground = VisualFactory.CreateMesh("Ground", BuildGround(), field, VisualFactory.Assets.ground, Layers.Field);
-            ground.GetComponent<MeshRenderer>().sharedMaterial = VisualFactory.Assets.ground;
+            VisualFactory.CreateMesh("Ground", BuildGround(), field.transform, VisualFactory.Assets.ground, Layers.Field);
+            BuildChapel(field.transform);
+            BuildForest(Group(field, "Forest"), random);
+            BuildGraves(Group(field, "Graves"), random);
+            BuildProps(Group(field, "Props"), random);
+            BuildFence(Group(field, "Fence"), random);
+            BuildCrypts(Group(field, "Crypts"));
+            BuildLanterns(Group(field, "Lanterns"));
 
-            BuildForest(field, random);
-            BuildGraveyard(field, random);
-            BuildLights(field);
+            var atmosphere = Group(field, "Atmosphere");
+            Effects.CreateAttached(EffectKind.GroundFog, atmosphere, Vector3.up * 0.3f);
+            Effects.CreateAttached(EffectKind.Fireflies, atmosphere, Vector3.up * 1.5f);
+            return field;
+        }
 
-            Effects.CreateAttached(EffectKind.GroundFog, field, Vector3.up * 0.3f);
-            Effects.CreateAttached(EffectKind.Fireflies, field, Vector3.up * 1.5f);
+        private static Transform Group(GameObject parent, string name) =>
+            VisualFactory.CreateEmpty(name, parent.transform, Layers.Field).transform;
+
+        private static GameObject Place(Transform parent, string name, Mesh mesh, Vector3 position, Quaternion rotation, float scale = 1f)
+        {
+            var go = VisualFactory.CreateMesh(name, mesh, parent, null, Layers.Field);
+            go.transform.SetPositionAndRotation(position, rotation);
+            go.transform.localScale = Vector3.one * scale;
+            return go;
         }
 
         // ---- Ground -----------------------------------------------------------------------------
@@ -98,16 +113,22 @@ namespace Grimgrave.World
             return color;
         }
 
+        // ---- Chapel -----------------------------------------------------------------------------
+
+        private static void BuildChapel(Transform parent)
+        {
+            var chapel = VisualFactory.CreateMesh("Chapel (keep at origin)", ModelLibrary.CentralTower(), parent, null, Layers.Field);
+            AddLight(chapel.transform, new Vector3(0f, 3f, 4.2f), Palette.Candle, 9f, 2.5f, "Door Light");
+            AddLight(chapel.transform, new Vector3(0f, 7f, 0f), new Color(1f, 0.45f, 0.3f), 14f, 1.6f, "Window Glow");
+        }
+
         // ---- Forest -----------------------------------------------------------------------------
 
         private static void BuildForest(Transform parent, System.Random random)
         {
-            var chunks = new MeshBuilder[ForestChunks];
-            for (int i = 0; i < ForestChunks; i++) chunks[i] = new MeshBuilder();
-
-            var placed = new List<Vector2>();
+            var placed = new System.Collections.Generic.List<Vector2>();
             int attempts = 0;
-            while (placed.Count < 520 && attempts++ < 6000)
+            while (placed.Count < TreeCount && attempts++ < 6000)
             {
                 float x = Range(random, -FieldLayout.ForestOuter - 18f, FieldLayout.ForestOuter + 18f);
                 float z = Range(random, -FieldLayout.ForestOuter - 18f, FieldLayout.ForestOuter + 18f);
@@ -124,15 +145,9 @@ namespace Grimgrave.World
                 placed.Add(point);
 
                 int variant = random.Next(ModelLibrary.TreeVariants);
-                float angle = Mathf.Atan2(z, x);
-                int chunk = Mathf.Clamp(Mathf.FloorToInt((angle + Mathf.PI) / (Mathf.PI * 2f) * ForestChunks), 0, ForestChunks - 1);
-                float scale = Range(random, 0.8f, 1.3f);
-                var transform = Matrix4x4.TRS(new Vector3(x, 0f, z), Quaternion.Euler(0f, Range(random, 0f, 360f), 0f), Vector3.one * scale);
-                chunks[chunk].Append(ModelLibrary.Tree(variant), transform);
+                Place(parent, variant % 2 == 0 ? "Pine" : "Dead Tree", ModelLibrary.Tree(variant), new Vector3(x, 0f, z),
+                    Quaternion.Euler(0f, Range(random, 0f, 360f), 0f), Range(random, 0.8f, 1.3f));
             }
-
-            for (int i = 0; i < ForestChunks; i++)
-                VisualFactory.CreateMesh($"Forest {i}", chunks[i].Build($"Forest {i}"), parent, null, Layers.Field);
 
             // A dark wall of distant trunks so the fog never reveals the edge of the world.
             var backdrop = new MeshBuilder();
@@ -146,20 +161,18 @@ namespace Grimgrave.World
 
         // ---- Graveyard --------------------------------------------------------------------------
 
-        private static void BuildGraveyard(Transform parent, System.Random random)
+        /// <summary>True where scenery will not crowd the chapel, the paths or a ruin.</summary>
+        private static bool IsClear(Vector3 p, float margin)
         {
-            var graves = new MeshBuilder();
-            var ruins = FieldLayout.RuinPositions();
+            if (p.magnitude < 9f) return false;
+            if (Mathf.Min(Mathf.Abs(p.x), Mathf.Abs(p.z)) < 3.2f) return false;
+            foreach (var ruin in FieldLayout.DefaultRuins())
+                if ((ruin.position - p).magnitude < margin) return false;
+            return true;
+        }
 
-            bool Clear(Vector3 p, float margin)
-            {
-                if (p.magnitude < 9f) return false;
-                if (Mathf.Min(Mathf.Abs(p.x), Mathf.Abs(p.z)) < 3.2f) return false;
-                foreach (var ruin in ruins)
-                    if ((ruin - p).magnitude < margin) return false;
-                return true;
-            }
-
+        private static void BuildGraves(Transform parent, System.Random random)
+        {
             // Rows of graves in each quadrant, with gaps and the odd tilted stone.
             for (int quadrant = 0; quadrant < 4; quadrant++)
             {
@@ -171,26 +184,36 @@ namespace Grimgrave.World
                     if (random.NextDouble() < 0.4) continue;
                     var p = new Vector3(sx * (7f + column * 2.6f + Range(random, -0.4f, 0.4f)), 0f,
                         sz * (8f + row * 3.4f + Range(random, -0.3f, 0.3f)));
-                    if (!Clear(p, 4.5f) || !FieldLayout.IsInside(p, 2f)) continue;
+                    if (!IsClear(p, 4.5f) || !FieldLayout.IsInside(p, 2f)) continue;
                     var rotation = Quaternion.Euler(Range(random, -8f, 8f), (sz > 0 ? 180f : 0f) + Range(random, -10f, 10f), Range(random, -8f, 8f));
-                    graves.Append(ModelLibrary.Tombstone(random.Next(ModelLibrary.TombstoneVariants)), Matrix4x4.TRS(p, rotation, Vector3.one));
+                    var stone = Place(parent, "Grave", ModelLibrary.Tombstone(random.Next(ModelLibrary.TombstoneVariants)), p, rotation);
                     if (random.NextDouble() < 0.6)
-                        graves.Append(ModelLibrary.GraveMound(), Matrix4x4.TRS(p + rotation * new Vector3(0, 0, 1.1f) * -Mathf.Sign(sz), rotation, Vector3.one));
+                    {
+                        var mound = Place(stone.transform, "Mound", ModelLibrary.GraveMound(), Vector3.zero, Quaternion.identity);
+                        mound.transform.localPosition = new Vector3(0f, 0f, -1.1f);
+                        mound.transform.localRotation = Quaternion.Euler(-rotation.eulerAngles.x, 0f, -rotation.eulerAngles.z);
+                    }
                 }
             }
+        }
 
-            // Scattered rocks, shrubs and bones.
+        private static void BuildProps(Transform parent, System.Random random)
+        {
             for (int i = 0; i < 90; i++)
             {
                 var p = new Vector3(Range(random, -FieldLayout.HalfSize - 6f, FieldLayout.HalfSize + 6f), 0f,
                     Range(random, -FieldLayout.HalfSize - 6f, FieldLayout.HalfSize + 6f));
-                if (!Clear(p, 3f)) continue;
+                if (!IsClear(p, 3f)) continue;
                 var rotation = Quaternion.Euler(0f, Range(random, 0f, 360f), 0f);
-                Mesh mesh = i % 3 == 0 ? ModelLibrary.Rock(i % 5) : i % 7 == 0 ? ModelLibrary.Skull() : ModelLibrary.DeadShrub(i % 4);
-                graves.Append(mesh, Matrix4x4.TRS(p, rotation, Vector3.one * Range(random, 0.7f, 1.4f)));
+                float scale = Range(random, 0.7f, 1.4f);
+                if (i % 3 == 0) Place(parent, "Rock", ModelLibrary.Rock(i % 5), p, rotation, scale);
+                else if (i % 7 == 0) Place(parent, "Skull", ModelLibrary.Skull(), p, rotation, scale);
+                else Place(parent, "Dead Shrub", ModelLibrary.DeadShrub(i % 4), p, rotation, scale);
             }
+        }
 
-            // A broken iron fence along the field's edge.
+        private static void BuildFence(Transform parent, System.Random random)
+        {
             for (int side = 0; side < 4; side++)
             {
                 var sideRotation = Quaternion.Euler(0f, side * 90f, 0f);
@@ -199,45 +222,38 @@ namespace Grimgrave.World
                     if (random.NextDouble() < 0.35) continue;
                     Vector3 p = sideRotation * new Vector3(along, 0f, FieldLayout.HalfSize + 0.8f);
                     var lean = Quaternion.Euler(Range(random, -6f, 6f), 0f, Range(random, -4f, 4f));
-                    graves.Append(ModelLibrary.FenceSection(), Matrix4x4.TRS(p, sideRotation * lean, Vector3.one));
+                    Place(parent, "Fence", ModelLibrary.FenceSection(), p, sideRotation * lean);
                 }
             }
-
-            // Mausoleums in the corners, at the treeline.
-            for (int corner = 0; corner < 4; corner++)
-            {
-                float angle = corner * 90f + 45f;
-                Vector3 p = Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0f, FieldLayout.HalfSize * 1.32f);
-                graves.Append(ModelLibrary.Crypt(), Matrix4x4.TRS(p, Quaternion.LookRotation(-p), Vector3.one));
-            }
-
-            VisualFactory.CreateMesh("Graveyard", graves.Build("Graveyard"), parent, null, Layers.Field);
         }
 
-        private static void BuildLights(Transform parent)
+        private static void BuildCrypts(Transform parent)
         {
-            var posts = new MeshBuilder();
-            Vector3[] lanternPositions =
+            for (int corner = 0; corner < 4; corner++)
+            {
+                Vector3 p = Quaternion.Euler(0f, corner * 90f + 45f, 0f) * new Vector3(0f, 0f, FieldLayout.HalfSize * 1.32f);
+                Place(parent, "Crypt", ModelLibrary.Crypt(), p, Quaternion.LookRotation(-p));
+            }
+        }
+
+        private static void BuildLanterns(Transform parent)
+        {
+            Vector3[] positions =
             {
                 new Vector3(3f, 0f, 9.5f), new Vector3(-3f, 0f, -9.5f), new Vector3(9.5f, 0f, -3f), new Vector3(-9.5f, 0f, 3f)
             };
-            foreach (var p in lanternPositions)
+            foreach (var p in positions)
             {
-                var rotation = Quaternion.LookRotation(-p);
-                posts.Append(ModelLibrary.LanternPost(), Matrix4x4.TRS(p, rotation, Vector3.one));
-                AddLight(parent, p + rotation * new Vector3(0f, 2.3f, 0.45f), Palette.Candle, 7f, 2.2f);
+                var post = Place(parent, "Lantern Post", ModelLibrary.LanternPost(), p, Quaternion.LookRotation(-p));
+                AddLight(post.transform, new Vector3(0f, 2.3f, 0.45f), Palette.Candle, 7f, 2.2f, "Lantern Light");
             }
-            VisualFactory.CreateMesh("Lantern Posts", posts.Build("Lantern Posts"), parent, null, Layers.Field);
-
-            AddLight(parent, new Vector3(0f, 3f, 4.2f), Palette.Candle, 9f, 2.5f);
-            AddLight(parent, new Vector3(0f, 7f, 0f), new Color(1f, 0.45f, 0.3f), 14f, 1.6f);
         }
 
-        private static void AddLight(Transform parent, Vector3 position, Color color, float range, float intensity)
+        private static void AddLight(Transform parent, Vector3 localPosition, Color color, float range, float intensity, string name)
         {
-            var go = new GameObject("Lantern Light") { layer = Layers.Field };
+            var go = new GameObject(name) { layer = Layers.Field };
             go.transform.SetParent(parent, false);
-            go.transform.position = position;
+            go.transform.localPosition = localPosition;
             var light = go.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = color;
@@ -248,26 +264,5 @@ namespace Grimgrave.World
         }
 
         private static float Range(System.Random random, float min, float max) => min + (float)random.NextDouble() * (max - min);
-    }
-
-    /// <summary>Makes a light gutter like a candle.</summary>
-    public sealed class LightFlicker : MonoBehaviour
-    {
-        private Light target;
-        private float baseIntensity;
-        private float seed;
-
-        private void Awake()
-        {
-            target = GetComponent<Light>();
-            baseIntensity = target.intensity;
-            seed = Random.value * 100f;
-        }
-
-        private void Update()
-        {
-            float flicker = Mathf.PerlinNoise(seed, Time.time * 3.5f);
-            target.intensity = baseIntensity * (0.75f + flicker * 0.4f);
-        }
     }
 }

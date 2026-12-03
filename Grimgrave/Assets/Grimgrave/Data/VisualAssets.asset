@@ -20,8 +20,10 @@ MonoBehaviour:
   unlitAdditive: {fileID: 2100000, guid: 2a5b9a725b5fdaf4e9cd7c7875765d8a, type: 2}
   particleAdditive: {fileID: 2100000, guid: a45b8392cccebae4abed5fddd15ec9f1, type: 2}
   particleAlpha: {fileID: 2100000, guid: 7ad3712efc93f614b86875a4fb017632, type: 2}
+  particleFire: {fileID: 2100000, guid: d34fd2e86237e054aadf5c81ffe18279, type: 2}
   sky: {fileID: 2100000, guid: 659bcca73a2ab954aa88cd8c988a238c, type: 2}
   noise: {fileID: 2800000, guid: 4fdfeccf2a592214eabbe86d05a492e4, type: 3}
   softCircle: {fileID: 2800000, guid: 2f868f142394f874e921eb8bff41ae6c, type: 3}
   smoke: {fileID: 2800000, guid: dc03aadd40343ce42a5ed482b697aa5f, type: 3}
+  flameSheet: {fileID: 2800000, guid: d691c51c0098bad4cbd48f01b0c3eb63, type: 3}
   font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

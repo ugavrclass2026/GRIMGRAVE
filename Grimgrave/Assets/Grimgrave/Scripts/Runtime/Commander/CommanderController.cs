@@ -1,6 +1,5 @@
 using Grimgrave.Audio;
 using Grimgrave.Core;
-using Grimgrave.Towers;
 using Grimgrave.UI;
 using Grimgrave.Visuals;
 using Grimgrave.World;
@@ -38,23 +37,21 @@ namespace Grimgrave.Commander
         private MeshRenderer placementRenderer;
         private Vector3 carryOrigin;
 
-        public static CommanderController Create()
+        public static CommanderController Create(SceneLayout layout)
         {
             int mask = ~((1 << Layers.Field) | (1 << Layers.Interactable));
-            var rig = XRRig.Create("Commander Rig", FieldLayout.StrategyRoomPosition + new Vector3(0f, 0f, -0.8f), 0f, mask, true);
+            var seat = FieldLayout.CommanderSeat;
+            var rig = XRRig.Create("Commander Rig", seat.position, seat.rotation.eulerAngles.y, mask, true);
             var controller = rig.gameObject.AddComponent<CommanderController>();
-            controller.Build(rig);
+            controller.Build(rig, layout);
             return controller;
         }
 
-        private void Build(XRRig owner)
+        private void Build(XRRig owner, SceneLayout layout)
         {
             rig = owner;
-            var roomRoot = new GameObject("Strategy Room Root").transform;
-            roomRoot.position = FieldLayout.StrategyRoomPosition;
-            StrategyRoomBuilder.Build(roomRoot);
-
-            table = WarTable.Create(roomRoot);
+            table = layout.WarTable;
+            table.Initialize();
             table.Recenter(rig.Head, rig.transform.position);
             map = table.Map;
             SoundPlayer.FieldToMap = map.FieldToWorld;
@@ -88,9 +85,7 @@ namespace Grimgrave.Commander
             placement.SetActive(false);
 
             Game.Manager.GameOver += HandleGameOver;
-            var hearth = SoundPlayer.CreateLoop(SoundId.Fireplace, roomRoot, 0.45f, 1f, 8f);
-            hearth.transform.localPosition = new Vector3(-3.1f, 0.5f, 0.4f);
-            hearth.Play();
+            if (layout.Hearth != null) SoundPlayer.CreateLoop(SoundId.Fireplace, layout.Hearth, 0.45f, 1f, 8f).Play();
         }
 
         private void Update()
