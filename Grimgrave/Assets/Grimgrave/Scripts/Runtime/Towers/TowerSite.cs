@@ -85,6 +85,7 @@ namespace Grimgrave.Towers
         public bool TryOrder(TowerDefinition tower)
         {
             if (State != SiteState.Ruin || !Game.Economy.TrySpend(tower.cost)) return false;
+            SendCommand(Net.NetCommands.Order(Index, tower.type));
             PendingDefinition = tower;
             State = SiteState.Ordered;
             Progress = 0f;
@@ -96,6 +97,7 @@ namespace Grimgrave.Towers
         public void CancelOrder()
         {
             if (State != SiteState.Ordered) return;
+            SendCommand(Net.NetCommands.CancelOrder(Index));
             Game.Economy.Add(PendingDefinition.cost);
             PendingDefinition = null;
             State = SiteState.Ruin;
@@ -106,6 +108,7 @@ namespace Grimgrave.Towers
         public bool TryOrderUpgrade(UpgradePath path)
         {
             if (!CanUpgrade || path == UpgradePath.None || !Game.Economy.TrySpend(Balance.upgradeCost)) return false;
+            SendCommand(Net.NetCommands.Upgrade(Index, path));
             PendingUpgrade = path;
             Progress = 0f;
             SoundPlayer.PlayField(SoundId.Coins, Position, 0.6f);
@@ -116,6 +119,7 @@ namespace Grimgrave.Towers
         public void CancelUpgrade()
         {
             if (PendingUpgrade == UpgradePath.None) return;
+            SendCommand(Net.NetCommands.CancelUpgrade(Index));
             Game.Economy.Add(Balance.upgradeCost);
             PendingUpgrade = UpgradePath.None;
             Progress = 0f;
@@ -207,6 +211,7 @@ namespace Grimgrave.Towers
         public void BeginMove()
         {
             if (!CanMove) return;
+            SendCommand(Net.NetCommands.BeginMove(Index));
             IsHeld = true;
             obstacle.enabled = false;
             RaiseChanged();
@@ -216,6 +221,7 @@ namespace Grimgrave.Towers
         public void EndMove(Vector3 position)
         {
             if (!IsHeld) return;
+            SendCommand(Net.NetCommands.EndMove(Index, position));
             transform.position = World.FieldLayout.Flatten(position);
             IsHeld = false;
             StartupRemaining = Balance.moveStartupTime;
@@ -227,7 +233,7 @@ namespace Grimgrave.Towers
 
         private void Update()
         {
-            if (!Game.IsRunning) return;
+            if (!Game.IsRunning || Net.NetSession.IsReplica) return;
             if (StartupRemaining > 0f && !IsHeld)
             {
                 StartupRemaining -= Time.deltaTime;
@@ -239,6 +245,130 @@ namespace Grimgrave.Towers
                 }
             }
             if (IsActive) Behaviour.Tick(Time.deltaTime);
+        }
+
+        // ---- Online -----------------------------------------------------------------------------
+
+        // Online, the Commander's machine applies its own orders straight away so the map responds instantly,
+        // and also sends them to the host, which is the one that really carries them out. For a moment after
+        // an order, snapshots that the host sent before it received the order are ignored for this site.
+        private const float PredictionWindow = 0.8f;
+        private float predictedUntil;
+
+        private void SendCommand(byte[] command)
+        {
+            if (!Net.NetSession.IsReplica) return;
+            Net.NetSession.Send(command);
+            predictedUntil = Time.time + PredictionWindow;
+            Game.Economy.HoldPrediction(PredictionWindow);
+        }
+
+        public struct NetState
+        {
+            public SiteState State;
+            public TowerType Type;
+            public UpgradePath Upgrade;
+            public UpgradePath PendingUpgrade;
+            public float Progress;
+            public float Health;
+            public float MaxHealth;
+            public Vector3 Position;
+            public bool Held;
+            public float StartupRemaining;
+        }
+
+        public NetState CaptureNetState() => new NetState
+        {
+            State = State,
+            Type = Definition != null ? Definition.type : PendingDefinition != null ? PendingDefinition.type : default,
+            Upgrade = Upgrade,
+            PendingUpgrade = PendingUpgrade,
+            Progress = Progress,
+            Health = Health.Current,
+            MaxHealth = Health.Max,
+            Position = transform.position,
+            Held = IsHeld,
+            StartupRemaining = StartupRemaining
+        };
+
+        /// <summary>Online Commander only: copies the host's version of this site.</summary>
+        public void ApplyNetworkState(NetState net)
+        {
+            if (Time.time < predictedUntil) return;
+            bool changed = false;
+
+            if (net.State == SiteState.Built)
+            {
+                var tower = Game.Database.Get(net.Type);
+                if (State != SiteState.Built || Definition != tower)
+                {
+                    Definition = tower;
+                    PendingDefinition = null;
+                    State = SiteState.Built;
+                    Upgrade = UpgradePath.None;
+                    Behaviour = TowerBehaviour.Create(this);
+                    SoundPlayer.PlayField(SoundId.BuildComplete, Position, 1f);
+                    Completed?.Invoke(this);
+                    changed = true;
+                }
+                if (Upgrade != net.Upgrade)
+                {
+                    Upgrade = net.Upgrade;
+                    if (Upgrade != UpgradePath.None)
+                    {
+                        Behaviour.OnUpgraded();
+                        SoundPlayer.PlayField(SoundId.BuildComplete, Position, 1f);
+                        Completed?.Invoke(this);
+                    }
+                    changed = true;
+                }
+                if (PendingUpgrade != net.PendingUpgrade)
+                {
+                    PendingUpgrade = net.PendingUpgrade;
+                    changed = true;
+                }
+                Health.SetFromNetwork(net.MaxHealth, net.Health);
+            }
+            else
+            {
+                if (State == SiteState.Built)
+                {
+                    SoundPlayer.PlayField(SoundId.TowerCollapse, Position, 1f);
+                    Behaviour = null;
+                    Definition = null;
+                    State = SiteState.Ruin;
+                    Destroyed?.Invoke(this);
+                    changed = true;
+                }
+                var pending = net.State == SiteState.Ordered ? Game.Database.Get(net.Type) : null;
+                if (State != net.State || PendingDefinition != pending)
+                {
+                    State = net.State;
+                    PendingDefinition = pending;
+                    changed = true;
+                }
+                Upgrade = UpgradePath.None;
+                PendingUpgrade = UpgradePath.None;
+            }
+
+            Progress = net.Progress;
+            if (IsHeld != net.Held)
+            {
+                IsHeld = net.Held;
+                obstacle.enabled = !IsHeld;
+                changed = true;
+            }
+            if (!IsHeld && (transform.position - net.Position).sqrMagnitude > 0.0001f)
+            {
+                transform.position = net.Position;
+                changed = true;
+            }
+            if ((StartupRemaining > 0f) != (net.StartupRemaining > 0f)) changed = true;
+            StartupRemaining = net.StartupRemaining;
+
+            if (!changed) return;
+            RefreshObstacle();
+            RaiseChanged();
         }
 
         private void RefreshObstacle()

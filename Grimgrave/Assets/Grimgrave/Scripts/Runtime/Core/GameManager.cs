@@ -28,10 +28,11 @@ namespace Grimgrave.Core
 
         public int WavesSurvived => Mathf.Max(0, Game.Waves.WaveNumber - 1);
         public int Score => killScore + WavesSurvived * ScorePerWave;
+        public int KillScore => killScore;
 
         private void Update()
         {
-            if (Phase == GamePhase.Running)
+            if (Phase == GamePhase.Running && !Net.NetSession.IsReplica)
                 ElapsedTime += Time.deltaTime;
         }
 
@@ -53,10 +54,21 @@ namespace Grimgrave.Core
         /// <summary>Single-player only: freezes the simulation while a menu is open.</summary>
         public void SetPaused(bool paused)
         {
+            // Online, one player's menu must not freeze the other player's game.
+            if (paused && Net.NetSession.InMatch) return;
             if (IsPaused == paused) return;
             IsPaused = paused;
             Time.timeScale = paused ? 0f : 1f;
             PauseChanged?.Invoke(paused);
+        }
+
+        /// <summary>Online Commander only: copies the host's match clock, score and outcome.</summary>
+        public void ApplyNetworkState(float elapsed, int kills, int score, bool gameOver)
+        {
+            ElapsedTime = elapsed;
+            Kills = kills;
+            killScore = score;
+            if (gameOver) TriggerGameOver();
         }
 
         private void OnDestroy()

@@ -3,6 +3,7 @@ using Grimgrave.Combat;
 using Grimgrave.Commander;
 using Grimgrave.Enemies;
 using Grimgrave.FieldEvents;
+using Grimgrave.Net;
 using Grimgrave.Towers;
 using Grimgrave.Trooper;
 using Grimgrave.Waves;
@@ -61,12 +62,16 @@ namespace Grimgrave.Core
                 foreach (var site in towers.Sites)
                     site.gameObject.AddComponent<TowerSiteVisual>().Initialize(site);
                 PlayerTrooperController.Create(trooper);
-                systems.AddComponent<AICommander>();
+                // Online, the Commander is the other player; this machine hosts the match for them.
+                if (NetSession.InMatch) systems.AddComponent<HostSync>();
+                else systems.AddComponent<AICommander>();
             }
             else
             {
                 EnvironmentController.Create(EnvironmentController.Mood.StrategyRoom);
-                AITrooper.Create(trooper);
+                // Online, the Trooper is the other player; this machine mirrors the host's game.
+                if (NetSession.InMatch) systems.AddComponent<ReplicaSync>().Initialize(RemoteTrooperBody.Create(trooper));
+                else AITrooper.Create(trooper);
                 CommanderController.Create(layout);
             }
         }

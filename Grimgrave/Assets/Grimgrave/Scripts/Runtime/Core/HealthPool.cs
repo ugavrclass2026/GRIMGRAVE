@@ -30,6 +30,15 @@ namespace Grimgrave.Core
             Changed?.Invoke();
         }
 
+        /// <summary>Online Commander only: copies the host's numbers.</summary>
+        public void SetFromNetwork(float max, float current)
+        {
+            if (Mathf.Approximately(Max, max) && Mathf.Approximately(Current, current)) return;
+            Max = max;
+            Current = Mathf.Clamp(current, 0f, max);
+            Changed?.Invoke();
+        }
+
         /// <returns>True when this damage depleted the pool.</returns>
         public bool Damage(float amount)
         {

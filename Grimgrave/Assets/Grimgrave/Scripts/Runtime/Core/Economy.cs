@@ -24,15 +24,32 @@ namespace Grimgrave.Core
             GoldChanged?.Invoke(Gold);
         }
 
+        /// <summary>The unrounded purse, sent to the online Commander.</summary>
+        public float ExactGold => gold;
+
         private void Update()
         {
-            if (!Game.IsRunning) return;
+            if (!Game.IsRunning || Net.NetSession.IsReplica) return;
             int before = Gold;
             gold += IncomePerSecond * Time.deltaTime;
             if (Gold != before) GoldChanged?.Invoke(Gold);
         }
 
         public bool CanAfford(int cost) => Gold >= cost;
+
+        private float predictedUntil;
+
+        /// <summary>Online Commander only: keeps a just-spent amount until the host has caught up.</summary>
+        public void HoldPrediction(float seconds) => predictedUntil = Time.time + seconds;
+
+        /// <summary>Online Commander only: copies the host's purse.</summary>
+        public void SetFromNetwork(float amount)
+        {
+            if (Time.time < predictedUntil) return;
+            int before = Gold;
+            gold = amount;
+            if (Gold != before) GoldChanged?.Invoke(Gold);
+        }
 
         public bool TrySpend(int cost)
         {

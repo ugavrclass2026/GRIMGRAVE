@@ -14,6 +14,7 @@ namespace Grimgrave.FieldEvents
     public sealed class EventDirector : MonoBehaviour
     {
         private readonly List<FieldEvent> active = new List<FieldEvent>();
+        private int nextNetId = 1;
 
         public IReadOnlyList<FieldEvent> Active => active;
         /// <summary>True while a moonstone idol stands: the trooper is shrouded and the map hides enemies.</summary>
@@ -29,6 +30,7 @@ namespace Grimgrave.FieldEvents
 
         private void HandleWaveStarted(WavePlan plan)
         {
+            if (Net.NetSession.IsReplica) return; // the host rolls events; the Commander only mirrors them
             var balance = Game.Balance;
             if (plan.Number < balance.firstEventWave || UnityEngine.Random.value > balance.eventChancePerWave) return;
 
@@ -74,10 +76,39 @@ namespace Grimgrave.FieldEvents
                     break;
             }
 
+            fieldEvent.NetId = nextNetId++;
             active.Add(fieldEvent);
             fieldEvent.Ended += HandleEnded;
             EventStarted?.Invoke(fieldEvent);
             return fieldEvent;
+        }
+
+        /// <summary>Online Commander only: makes the active events match the host's list.</summary>
+        public void ApplyNetworkEvents(List<ReplicaFieldEvent.State> states)
+        {
+            for (int i = active.Count - 1; i >= 0; i--)
+            {
+                var existing = active[i] as ReplicaFieldEvent;
+                if (existing != null && !states.Exists(s => s.NetId == existing.NetId)) existing.Finish();
+            }
+
+            foreach (var state in states)
+            {
+                var existing = active.Find(e => e.NetId == state.NetId) as ReplicaFieldEvent;
+                if (existing != null)
+                {
+                    existing.Apply(state);
+                    continue;
+                }
+                var go = new GameObject(state.Kind.ToString()) { layer = Layers.Field };
+                go.transform.SetParent(transform, false);
+                var replica = go.AddComponent<ReplicaFieldEvent>();
+                replica.NetId = state.NetId;
+                replica.Apply(state);
+                active.Add(replica);
+                replica.Ended += HandleEnded;
+                EventStarted?.Invoke(replica);
+            }
         }
 
         private void HandleEnded(FieldEvent fieldEvent)

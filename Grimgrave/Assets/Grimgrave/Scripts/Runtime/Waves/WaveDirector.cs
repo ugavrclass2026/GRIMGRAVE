@@ -13,7 +13,9 @@ namespace Grimgrave.Waves
     {
         private const float GroupSpread = 2.5f;
 
-        private readonly System.Random random = new System.Random();
+        // Each wave's plan comes from the match seed and the wave number, so an online Commander generates
+        // exactly the same plans as the host without them being sent over the network.
+        private int seed;
         private float countdown;
         private float spawnTimer;
 
@@ -32,21 +34,52 @@ namespace Grimgrave.Waves
 
         private void Start()
         {
+            seed = Net.NetSession.InMatch ? Net.NetSession.MatchSeed : UnityEngine.Random.Range(1, int.MaxValue);
             Announce(1, Game.Balance.firstWaveDelay);
         }
 
         private void Announce(int number, float delay)
         {
-            CurrentPlan = WaveGenerator.Generate(number, Game.Database, random);
+            CurrentPlan = WaveGenerator.Generate(number, Game.Database, new System.Random(unchecked(seed * 31 + number)));
             countdown = delay;
             IsSpawning = false;
             WaveAnnounced?.Invoke(CurrentPlan);
+        }
+
+        /// <summary>Online Commander only: follows the host's wave clock and raises the same events.</summary>
+        public void ApplyNetworkState(int waveNumber, int planNumber, bool spawning, float timeUntilNext)
+        {
+            if (CurrentPlan == null || CurrentPlan.Number != planNumber)
+            {
+                if (IsSpawning && CurrentPlan != null) WaveFinishedSpawning?.Invoke(CurrentPlan);
+                Announce(planNumber, timeUntilNext);
+            }
+            countdown = timeUntilNext;
+            WaveNumber = waveNumber;
+            if (spawning && !IsSpawning)
+            {
+                IsSpawning = true;
+                SoundPlayer.PlayGlobal(SoundId.Bell, 0.8f);
+                WaveStarted?.Invoke(CurrentPlan);
+            }
+            else if (!spawning && IsSpawning)
+            {
+                IsSpawning = false;
+                WaveFinishedSpawning?.Invoke(CurrentPlan);
+            }
         }
 
         private void Update()
         {
             if (!Game.IsRunning) return;
             float dt = Time.deltaTime;
+
+            if (Net.NetSession.IsReplica)
+            {
+                // Between snapshots, keep the countdown ticking so the map's timers stay smooth.
+                if (!IsSpawning) countdown -= dt;
+                return;
+            }
 
             if (!IsSpawning)
             {
