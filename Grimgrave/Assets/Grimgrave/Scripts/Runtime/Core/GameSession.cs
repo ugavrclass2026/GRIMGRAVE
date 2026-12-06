@@ -38,7 +38,9 @@ namespace Grimgrave.Core
 
         public static void ReturnToMenu()
         {
-            if (Net.NetSession.Instance != null) Net.NetSession.Instance.LeaveMatch();
+            var session = Net.NetSession.Instance;
+            if (session != null && session.TrackingOnly) Net.NetSession.GoOffline(); // only connected for the table camera
+            else if (session != null) session.LeaveMatch();
             UnityEngine.Time.timeScale = 1f;
             SceneManager.LoadScene(MenuScene);
         }

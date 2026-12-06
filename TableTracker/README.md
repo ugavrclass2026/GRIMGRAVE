@@ -1,0 +1,85 @@
+# Table tracker
+
+Lets the Commander move towers by moving real pieces on a real table. A webcam on a laptop watches the
+board, finds the red pieces, and sends their positions to the Commander's game through the same VelNet
+room the game uses. In VR, the war map sits exactly where the real board is, so reaching for a tower means
+touching a real piece.
+
+## What you need
+
+- The 10 red pieces (1 in wide, 2 in tall).
+- A poster board, about 22 × 28 in. Any plain, light, non-shiny surface works.
+- `Markers.pdf` printed at 100% / "Actual size" (4 pages, one marker each).
+- A webcam on a laptop, with Python 3 (`pip install -r requirements.txt`).
+
+## Set up the board
+
+1. Cut each marker out along its dashed line, keeping the white border.
+2. Tape one at each corner of the poster board, named as seen **from the Commander's seat**:
+   marker 0 far-left, 1 far-right, 2 near-right, 3 near-left. Keep them flat, the right way up, and
+   square with the board's edges.
+3. Measure **centre to centre** (the ticks point at each marker's centre):
+   - **width**: near-left to near-right
+   - **depth**: near-left to far-left
+4. Put the long side left to right. The map is 60 cm across (1 cm on the board = 1 m in the game), and its
+   centre is the centre of the four markers. The tracker looks for pieces up to 31 cm from that centre, so
+   keep other red things out of that area.
+
+## Mount the camera
+
+The whole board and all four markers must be in view. Higher and straighter down is better, but any
+steady angle from about 45° up works: the tracker works out the angle from the markers. Without a tripod:
+
+- clip it to the top of a monitor or laptop screen on the far side of the table, tilted down;
+- tape it under a shelf, or to a lamp arm or a broom handle clamped to a chair;
+- a phone works too, as a webcam (DroidCam, Camo, or Windows Phone Link).
+
+Avoid glare on the board, and don't bump the camera once it's set.
+
+## Run it
+
+```
+cd TableTracker
+python table_tracker.py --width 52.5 --depth 40 --camera 1
+```
+
+Use your measured width and depth in cm. `--camera 0` is usually the laptop's own camera, so try 1 or 2
+for a USB webcam. These are remembered, so next time `python table_tracker.py` is enough.
+
+The window shows the camera view, and a top-down panel with the Commander's seat at the bottom.
+
+- **Board found** (green): all four markers were seen. If one gets covered later, the tracker keeps
+  its last position, since the camera doesn't move.
+- **White crosses**: the pieces it found, with their positions in cm.
+- **Circles**: where the towers are in the game. Green means the piece is on its tower, yellow means it's
+  settling, red means the tower can't go there (or only built towers can move).
+
+Keys: **t** opens the colour sliders, **m** shows what it thinks is red, **s** saves the settings,
+**q** quits. If skin or a red sleeve gets picked up, raise "saturation min". If pieces in shadow are
+missed, lower "brightness min".
+
+## In the game (Commander)
+
+1. Start the tracker first; it joins the game's room by itself.
+2. In the Commander's settings (menu button), turn **Physical pieces: On**. This also works offline with
+   the AI Trooper.
+3. **Align map to board**: touch the centre of the near-left marker with a controller's tip and pull the
+   trigger, then the near-right one. Then touch a few real pieces. The gold rings show where the camera
+   sees them, so use the left stick to slide the map and the right stick to turn it or change its height
+   until they line up. Pull the trigger to finish, or grip to cancel. The game remembers this until you
+   use **Recenter table**.
+4. Put each piece on its tower spot (the tracker's circles turn green).
+
+During play, lift a built tower's piece and set it down somewhere else. After about half a second the
+tower moves there and powers up again, just like carrying it in VR. Covering a piece with your hand, or
+lifting it and putting it back, does nothing. The virtual grab is switched off while physical pieces are
+on, so the real pieces and the virtual ones can't disagree.
+
+## Testing without the camera
+
+```
+python table_tracker.py --image photo.jpg --width 52.5 --depth 40
+```
+
+This processes a single photo and writes `photo_tracked.png` showing what it found. `--no-net` runs the
+camera without connecting to the server.

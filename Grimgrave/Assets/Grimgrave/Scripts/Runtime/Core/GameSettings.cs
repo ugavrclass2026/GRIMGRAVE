@@ -11,6 +11,10 @@ namespace Grimgrave.Core
         private const string VolumeKey = "grimgrave.volume";
         private const string TableHeightKey = "grimgrave.tableHeight";
         private const string LeftHandedKey = "grimgrave.leftHanded";
+        private const string PhysicalPiecesKey = "grimgrave.physicalPieces";
+        private const string BoardAlignedKey = "grimgrave.board.aligned";
+        private const string BoardPoseKey = "grimgrave.board.pose";
+        private const string BoardSizeKey = "grimgrave.board.size";
 
         public const float MinTableHeight = 0.5f;
         public const float MaxTableHeight = 1.1f;
@@ -39,6 +43,60 @@ namespace Grimgrave.Core
                 PlayerPrefs.SetInt(LeftHandedKey, value ? 1 : 0);
                 PlayerPrefs.Save();
                 Changed?.Invoke();
+            }
+        }
+
+        /// <summary>The commander moves real pieces on their real table, watched by the table tracker's camera.</summary>
+        public static bool PhysicalPieces
+        {
+            get => PlayerPrefs.GetInt(PhysicalPiecesKey, 0) == 1;
+            set
+            {
+                PlayerPrefs.SetInt(PhysicalPiecesKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// Where the war table sits relative to the player's tracking space after lining it up with the real
+        /// board: x, z and yaw (degrees), or null if it hasn't been lined up.
+        /// </summary>
+        public static Vector3? BoardPose
+        {
+            get
+            {
+                if (PlayerPrefs.GetInt(BoardAlignedKey, 0) != 1) return null;
+                var parts = PlayerPrefs.GetString(BoardPoseKey, "").Split(',');
+                if (parts.Length != 3) return null;
+                var c = System.Globalization.CultureInfo.InvariantCulture;
+                return new Vector3(float.Parse(parts[0], c), float.Parse(parts[1], c), float.Parse(parts[2], c));
+            }
+            set
+            {
+                PlayerPrefs.SetInt(BoardAlignedKey, value.HasValue ? 1 : 0);
+                if (value.HasValue)
+                {
+                    var v = value.Value;
+                    PlayerPrefs.SetString(BoardPoseKey, string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0},{1},{2}", v.x, v.y, v.z));
+                }
+                PlayerPrefs.Save();
+            }
+        }
+
+        /// <summary>Distance between the corner markers' centres (left-right, near-far) in cm, as last reported by the tracker.</summary>
+        public static Vector2 BoardSize
+        {
+            get
+            {
+                var parts = PlayerPrefs.GetString(BoardSizeKey, "").Split(',');
+                var c = System.Globalization.CultureInfo.InvariantCulture;
+                return parts.Length == 2 ? new Vector2(float.Parse(parts[0], c), float.Parse(parts[1], c)) : Vector2.zero;
+            }
+            set
+            {
+                PlayerPrefs.SetString(BoardSizeKey, string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0},{1}", value.x, value.y));
+                PlayerPrefs.Save();
             }
         }
 

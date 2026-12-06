@@ -71,3 +71,7 @@ desktop.ini
 
 # Trailer footage captured in the editor
 Grimgrave/Trailer/
+
+# ---- Table tracker (Python) ----
+TableTracker/__pycache__/
+TableTracker/*_tracked.png

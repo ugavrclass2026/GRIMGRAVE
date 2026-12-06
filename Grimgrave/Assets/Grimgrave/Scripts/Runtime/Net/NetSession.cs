@@ -53,6 +53,10 @@ namespace Grimgrave.Net
         internal const byte MsgLeftMatch = 6;
         internal const byte MsgHeartbeat = 7;
         internal const byte MsgRoomFull = 8;
+        /// <summary>From the table tracker on the laptop: where the physical pieces are.</summary>
+        internal const byte MsgPieces = 9;
+        /// <summary>To the table tracker: where the towers are, so its preview can show where pieces belong.</summary>
+        internal const byte MsgSites = 10;
 
         public static NetSession Instance { get; private set; }
 
@@ -78,6 +82,13 @@ namespace Grimgrave.Net
         public static event Action<BinaryReader> SnapshotReceived;
         /// <summary>Raised when the partner leaves (or is lost) during a match.</summary>
         public static event Action PartnerLeft;
+        /// <summary>Raised when the table tracker sent piece positions (the whole message, type byte included).</summary>
+        public static event Action<byte[]> TrackerDataReceived;
+
+        /// <summary>
+        /// Connected only to hear the table tracker, during an offline game with the AI: never pairs with anyone.
+        /// </summary>
+        public bool TrackingOnly { get; private set; }
 
         private int partnerId = -1;
         private bool inMatch;
@@ -92,13 +103,14 @@ namespace Grimgrave.Net
 
         // ---- Lifetime ---------------------------------------------------------------------------
 
-        public static NetSession GoOnline()
+        public static NetSession GoOnline(bool trackingOnly = false)
         {
             if (Instance != null) return Instance;
             var go = new GameObject("Net Session");
             go.SetActive(false); // VelNetManager connects in OnEnable, so set the server first.
             DontDestroyOnLoad(go);
             var session = go.AddComponent<NetSession>();
+            session.TrackingOnly = trackingOnly;
             session.velNet = go.AddComponent<VelNetManager>();
             session.velNet.host = Host;
             session.velNet.port = Port;
@@ -175,7 +187,7 @@ namespace Grimgrave.Net
                 return;
             }
 
-            if (!VelNetManager.InRoom) return;
+            if (!VelNetManager.InRoom || TrackingOnly) return;
 
             // Keep telling the other side we're here (and which role we picked). Repeating it means a lost or
             // early message can't leave the two players waiting forever.
@@ -221,7 +233,7 @@ namespace Grimgrave.Net
 
         private void HandlePlayerJoined(VelNetPlayer player, bool alreadyInRoom)
         {
-            if (player == null || player.isLocal) return;
+            if (player == null || player.isLocal || TrackingOnly) return;
             SendHello(false);
         }
 
@@ -395,6 +407,14 @@ namespace Grimgrave.Net
         private void Receive(int senderId, byte[] data)
         {
             byte type = data[0];
+
+            // The table tracker isn't a player: accept its messages from whoever sends them.
+            if (type == MsgPieces)
+            {
+                TrackerDataReceived?.Invoke(data);
+                return;
+            }
+            if (type == MsgSites || TrackingOnly) return;
 
             if (type == MsgRoomFull)
             {
