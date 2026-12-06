@@ -43,6 +43,7 @@ DEFAULTS = {
     "board_depth_cm": 45.0,   # centre of a near marker to centre of a far marker
     "piece_height_cm": 5.08,  # 2 inches
     "piece_diameter_cm": 2.54,
+    "camera_hfov_deg": 48.0,  # Logitech C270; only used when the lens can't be worked out from the markers
     "hue_tolerance": 10,      # red hue sits at both ends of OpenCV's 0-180 hue range
     "sat_min": 120,
     "val_min": 70,
@@ -88,6 +89,7 @@ class BoardPose:
         self.H = None        # image -> board (table plane)
         self.H_inv = None    # board -> image
         self.camera = None   # camera centre in board coordinates (cm, z up)
+        self.focal = None
         self.updated = 0.0
 
     def marker_board_points(self):
@@ -106,10 +108,12 @@ class BoardPose:
         if H is None:
             return False
 
-        # Camera centre from a pose estimate; the focal length is a guess (typical webcam, ~70 deg wide),
-        # which only affects the small height correction below, not the table-plane mapping.
+        # Camera centre from a pose estimate. The lens's focal length comes from the markers when the camera
+        # is at an angle; looking almost straight down it can't be measured, so the configured field of view
+        # is used. It only affects the small height correction below, not the table-plane mapping.
         w, h = frame_size
-        f = (w / 2) / math.tan(math.radians(35))
+        f = estimate_focal(np.linalg.inv(H), w, h) or (w / 2) / math.tan(math.radians(self.config["camera_hfov_deg"] / 2))
+        self.focal = f
         K = np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]], dtype=np.float64)
         obj3 = np.hstack([obj2, np.zeros((4, 1))])
         ok, rvec, tvec = cv2.solvePnP(obj3, img, K, None, flags=cv2.SOLVEPNP_IPPE)
@@ -149,6 +153,25 @@ class BoardPose:
         a = np.linalg.norm(np.array(self.board_to_image(x + radius, y), dtype=float) - c)
         b = np.linalg.norm(np.array(self.board_to_image(x, y + radius), dtype=float) - c)
         return math.pi * a * b
+
+
+def estimate_focal(board_to_image, w, h):
+    """Focal length in pixels from one view of a flat board (Zhang's constraints, centred principal point,
+    square pixels). None when the view is too straight-on to tell."""
+    A = np.array([[1, 0, -w / 2], [0, 1, -h / 2], [0, 0, 1]]) @ board_to_image
+    h1, h2 = A[:, 0], A[:, 1]
+    estimates = []
+    d = h1[2] * h2[2]
+    if abs(d) > 1e-12:
+        estimates.append(-(h1[0] * h2[0] + h1[1] * h2[1]) / d)
+    d = h1[2] ** 2 - h2[2] ** 2
+    if abs(d) > 1e-12:
+        estimates.append((h2[0] ** 2 + h2[1] ** 2 - h1[0] ** 2 - h1[1] ** 2) / d)
+    good = [math.sqrt(e) for e in estimates if e > 0 and 0.4 * w < math.sqrt(e) < 4 * w]
+    if not good:
+        return None
+    # Each constraint is only trustworthy when the board is clearly tilted along that direction.
+    return float(np.median(good))
 
 
 class Tracker:
@@ -196,6 +219,7 @@ class Tracker:
 
     def process(self, frame):
         h, w = frame.shape[:2]
+        self.frame_width = w
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         corners, ids, _ = self.detector.detectMarkers(gray)
         self.markers_seen = {}
@@ -328,7 +352,8 @@ class Tracker:
             lines.append(("Covered: " + ", ".join(missing) + " (using last position)", YELLOW))
         else:
             c = self.pose.camera
-            lines.append((f"Board found - camera {c[2]:.0f} cm above it", GREEN))
+            fov = math.degrees(2 * math.atan(self.frame_width / 2 / self.pose.focal)) if self.pose.focal else 0
+            lines.append((f"Board found - camera {c[2]:.0f} cm above it, lens {fov:.0f} deg", GREEN))
         lines.append((f"Pieces: {len(self.pieces)}", WHITE))
         if self.game_sites is not None and time.time() - self.game_sites_time < 3:
             lines.append(("Circles: towers in the game (green = piece on it)", GREY))
