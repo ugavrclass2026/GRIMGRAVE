@@ -75,6 +75,22 @@ tower moves there and powers up again, just like carrying it in VR. Covering a p
 lifting it and putting it back, does nothing. The virtual grab is switched off while physical pieces are
 on, so the real pieces and the virtual ones can't disagree.
 
+## No markers? Click four corners instead
+
+Any rectangle you can measure works in place of the printed markers: a sheet of paper (27.9 × 21.6 cm
+landscape) or a taped-out rectangle on the table. Put it where the centre of the map should be, then run
+
+```
+python table_tracker.py --camera 1 --width 27.9 --depth 21.6
+```
+
+press **c**, and click its corners in this order, as seen **from the Commander's seat**: near-left,
+near-right, far-right, far-left. The corners are saved, so you can take the paper away afterwards. Don't
+move the camera after this; if you do, press **c** and click again. **x** forgets the clicked corners.
+Printed markers still take over whenever all four are in view.
+
+For **Align map to board** in VR, touch the rectangle's near-left and near-right corners.
+
 ## Testing without the camera
 
 ```

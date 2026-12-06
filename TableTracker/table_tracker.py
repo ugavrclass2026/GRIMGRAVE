@@ -9,6 +9,7 @@ the battlefield: these numbers are sent to the game unchanged as field (x, z).
 
 Run:  python table_tracker.py --width 60 --depth 45      (marker centre-to-centre distances, in cm)
 Keys: q quit · t tuning sliders · m show the red mask · s save settings
+      c click four corners instead of using markers · x forget clicked corners
 """
 
 import argparse
@@ -90,6 +91,7 @@ class BoardPose:
         self.H_inv = None    # board -> image
         self.camera = None   # camera centre in board coordinates (cm, z up)
         self.focal = None
+        self.from_clicks = False
         self.updated = 0.0
 
     def marker_board_points(self):
@@ -101,6 +103,7 @@ class BoardPose:
         """centres: {marker id: (u, v)} for every marker seen this frame."""
         if not all(i in centres for i in range(4)):
             return False
+        self.from_clicks = False
         board = self.marker_board_points()
         img = np.array([centres[i] for i in range(4)], dtype=np.float64)
         obj2 = np.array([board[i] for i in range(4)], dtype=np.float64)
@@ -186,6 +189,7 @@ class Tracker:
         self.game_sites = None      # [(x, y, status)] from the Commander's game
         self.game_sites_time = 0.0
         self.marker_corners = ()
+        self.clicking = []          # corners clicked so far during click calibration
         self.mask = None
         self.net = VelNetClient(SERVER[0], SERVER[1], APP_NAME, ROOM_NAME, self.on_message) if use_network else None
         self.last_send = 0.0
@@ -228,7 +232,12 @@ class Tracker:
                 if int(i) in MARKER_NAMES:
                     self.markers_seen[int(i)] = tuple(c[0].mean(axis=0))
         self.marker_corners = corners
-        self.pose.update(self.markers_seen, (w, h))
+        # Printed markers win when all four are in view; otherwise four clicked corners stand in for them.
+        if all(i in self.markers_seen for i in range(4)):
+            self.pose.update(self.markers_seen, (w, h))
+        elif self.clicked_corners() and (not self.pose.ready or self.pose.from_clicks):
+            self.pose.update(self.clicked_corners(), (w, h))
+            self.pose.from_clicks = True
 
         self.pieces, self.blobs = [], []
         self.mask = np.zeros((h, w), np.uint8)
@@ -284,6 +293,37 @@ class Tracker:
                 self.pieces.append((x, y))
                 self.blobs.append((u, v))
 
+    # ---- Click calibration (no printed markers) ----------------------------------------------
+
+    # The order the corners are clicked in, as marker ids: near-left, near-right, far-right, far-left.
+    CLICK_ORDER = (3, 2, 1, 0)
+
+    def clicked_corners(self):
+        saved = self.config.get("clicked_corners")
+        return {int(k): tuple(v) for k, v in saved.items()} if saved and len(saved) == 4 else None
+
+    def start_clicking(self):
+        self.clicking = [None]  # [None] marks "calibrating, nothing clicked yet"
+
+    @property
+    def is_clicking(self):
+        return bool(self.clicking)
+
+    def click(self, u, v):
+        points = [p for p in self.clicking if p is not None] + [(float(u), float(v))]
+        if len(points) < 4:
+            self.clicking = points
+            return
+        self.clicking = []
+        self.config["clicked_corners"] = {str(i): list(p) for i, p in zip(self.CLICK_ORDER, points)}
+        self.pose.H = None  # recompute from the new corners
+        save_config(self.config)
+
+    def clear_clicks(self):
+        self.config.pop("clicked_corners", None)
+        self.pose.H = None
+        save_config(self.config)
+
     # ---- Drawing -----------------------------------------------------------------------------
 
     def draw(self, frame, show_mask):
@@ -303,6 +343,16 @@ class Tracker:
             for (u, v), (x, y) in zip(self.blobs, self.pieces):
                 cv2.drawMarker(view, (int(u), int(v)), WHITE, cv2.MARKER_CROSS, 14, 2)
                 cv2.putText(view, f"{x:.1f},{y:.1f}", (int(u) + 8, int(v) - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.45, WHITE, 1, cv2.LINE_AA)
+
+        clicked = [p for p in self.clicking if p is not None] if self.is_clicking else list((self.clicked_corners() or {}).values())
+        for (u, v) in clicked:
+            cv2.circle(view, (int(u), int(v)), 6, YELLOW, 2, cv2.LINE_AA)
+        if self.is_clicking:
+            names = ["NEAR-LEFT", "NEAR-RIGHT", "FAR-RIGHT", "FAR-LEFT"]
+            done = len([p for p in self.clicking if p is not None])
+            text = f"Click the {names[done]} corner of your rectangle (as seen from the Commander's seat)"
+            cv2.putText(view, text, (10, view.shape[0] - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 5, cv2.LINE_AA)
+            cv2.putText(view, text, (10, view.shape[0] - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.7, YELLOW, 2, cv2.LINE_AA)
 
         panel = self.draw_map(view.shape[0])
         out = np.hstack([view, panel])
@@ -347,7 +397,10 @@ class Tracker:
             lines.append((f"{self.net.status}" + (f" - {n} game(s) in the room" if ok else ""), GREEN if ok and n else YELLOW))
         missing = [MARKER_NAMES[i] for i in range(4) if i not in self.markers_seen]
         if not self.pose.ready:
-            lines.append(("Show all four corner markers to the camera", RED))
+            lines.append(("Show all four corner markers, or press C to click four corners instead", RED))
+        elif self.pose.from_clicks:
+            w, d = self.config["board_width_cm"], self.config["board_depth_cm"]
+            lines.append((f"Using clicked corners ({w:g} x {d:g} cm). C to redo, X to clear", GREEN))
         elif missing:
             lines.append(("Covered: " + ", ".join(missing) + " (using last position)", YELLOW))
         else:
@@ -385,8 +438,8 @@ def add_tuning_window(config):
 def main():
     parser = argparse.ArgumentParser(description="Tracks the red tower pieces on the table for Grimgrave.")
     parser.add_argument("--camera", type=int, help="camera index (0 is usually the built-in one, 1 a USB webcam)")
-    parser.add_argument("--width", type=float, help="left-right distance between marker centres, cm")
-    parser.add_argument("--depth", type=float, help="near-far distance between marker centres, cm")
+    parser.add_argument("--width", type=float, help="left-right distance between marker centres (or clicked corners), cm")
+    parser.add_argument("--depth", type=float, help="near-far distance between marker centres (or clicked corners), cm")
     parser.add_argument("--no-net", action="store_true", help="don't connect to the game server")
     parser.add_argument("--image", help="process a photo instead of the camera (for testing)")
     args = parser.parse_args()
@@ -418,6 +471,13 @@ def main():
     tuning = False
     window = "Grimgrave table tracker"
     cv2.namedWindow(window, cv2.WINDOW_NORMAL)
+    frame_width = [0]
+
+    def on_mouse(event, x, y, flags, param):
+        if event == cv2.EVENT_LBUTTONDOWN and tracker.is_clicking and x < frame_width[0]:
+            tracker.click(x, y)
+
+    cv2.setMouseCallback(window, on_mouse)
     frames, fps, fps_time = 0, 0.0, time.time()
     while True:
         ok, frame = cap.read()
@@ -427,6 +487,7 @@ def main():
             cap.release()
             cap = open_camera(config["camera"])
             continue
+        frame_width[0] = frame.shape[1]
         tracker.process(frame)
         tracker.send()
 
@@ -447,6 +508,10 @@ def main():
             add_tuning_window(config)
         if key == ord("s"):
             save_config(config)
+        if key == ord("c"):
+            tracker.start_clicking()
+        if key == ord("x"):
+            tracker.clear_clicks()
 
     cap.release()
     cv2.destroyAllWindows()
