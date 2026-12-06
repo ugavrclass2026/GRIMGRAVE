@@ -40,6 +40,22 @@ namespace Grimgrave.Enemies
             root = new GameObject("Enemies").transform;
         }
 
+        private int nextNetId = 1;
+
+        /// <summary>Online Commander only: creates a puppet of an enemy that exists on the host.</summary>
+        public Enemy SpawnReplica(EnemyDefinition definition, int netId, Vector3 position, float yaw)
+        {
+            var go = new GameObject(definition.displayName) { layer = Layers.Field };
+            go.transform.SetParent(root, false);
+            go.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            var enemy = go.AddComponent<Enemy>();
+            enemy.InitializeReplica(definition, netId);
+            enemy.Died += HandleDeath;
+            alive.Add(enemy);
+            Spawned?.Invoke(enemy);
+            return enemy;
+        }
+
         public Enemy Spawn(EnemyDefinition definition, Vector3 position, float healthScale)
         {
             var go = new GameObject(definition.displayName) { layer = Layers.Field };
@@ -49,6 +65,7 @@ namespace Grimgrave.Enemies
 
             var enemy = go.AddComponent<Enemy>();
             enemy.Initialize(definition, healthScale);
+            enemy.NetId = nextNetId++;
             if (Game.LocalRole == PlayerRole.Trooper)
                 go.AddComponent<EnemyVisual>().Build(enemy);
 

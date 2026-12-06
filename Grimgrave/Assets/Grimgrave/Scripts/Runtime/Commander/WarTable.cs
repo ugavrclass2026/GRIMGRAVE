@@ -92,6 +92,19 @@ namespace Grimgrave.Commander
             GameSettings.Changed += ApplyHeight;
         }
 
+        /// <summary>
+        /// Adds a button at the foot of the left ledger ("INCOMING"). Physical-piece play has no controllers,
+        /// so the settings are opened by tapping this with a finger.
+        /// </summary>
+        public UI.UIButton AddLedgerButton(string label, System.Action onClick)
+        {
+            Transform board = intel.transform.parent;
+            // Keep the text's top edge where it was and leave room for the button under it.
+            intel.rectTransform.sizeDelta = new Vector2(0.27f, 0.17f);
+            intel.transform.localPosition = new Vector3(0f, 0.005f, 0f);
+            return UI.UIFactory.Button(board, label, new Vector2(0.16f, 0.045f), new Vector3(0f, -0.115f, -0.008f), onClick);
+        }
+
         private TextMeshPro Ledger(Vector3 position, string title)
         {
             var board = VisualFactory.CreateEmpty(title, top, Layers.UI).transform;

@@ -58,10 +58,24 @@ namespace Grimgrave.Trooper
 
         public Vector3 GetAttackPoint(Vector3 attacker) => Position;
 
+        /// <summary>Online Commander only: copies the host's trooper.</summary>
+        public void ApplyNetworkState(bool dead, float respawnRemaining, float health, WeaponType weapon)
+        {
+            IsDead = dead;
+            RespawnRemaining = respawnRemaining;
+            Health.SetFromNetwork(Game.Balance.trooperHealth, health);
+            Arsenal.SetFromNetwork(weapon);
+        }
+
         private void Update()
         {
             if (!Game.IsRunning) return;
             float dt = Time.deltaTime;
+            if (Net.NetSession.IsReplica)
+            {
+                if (IsDead) RespawnRemaining = Mathf.Max(0f, RespawnRemaining - dt);
+                return;
+            }
             Arsenal.Tick(dt);
 
             if (IsDead)

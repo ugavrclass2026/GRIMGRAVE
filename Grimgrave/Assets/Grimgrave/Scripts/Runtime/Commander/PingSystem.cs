@@ -44,6 +44,7 @@ namespace Grimgrave.Commander
                 Effects.Ring(ping.Position + Vector3.up * 0.05f, 3f, Palette.Spectral, 1.5f);
                 SoundPlayer.PlayGlobal(SoundId.Ping, 0.7f);
             }
+            if (Net.NetSession.IsReplica) Net.NetSession.Send(Net.NetCommands.Ping(ping.Position));
             pings.Add(ping);
             if (pings.Count > 3) Remove(pings[0]);
             Pinged?.Invoke(ping);

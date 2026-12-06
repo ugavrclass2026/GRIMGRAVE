@@ -19,6 +19,7 @@ namespace Grimgrave.UI
         private XRRig rig;
         private UISlider tableSlider;
         private UIButton handButton;
+        private UIButton piecesButton;
 
         public bool IsOpen => gameObject.activeSelf;
         public event Action<bool> OpenChanged;
@@ -29,6 +30,7 @@ namespace Grimgrave.UI
             public PlayerRole? Role;
             public Action Calibrate;
             public Action Recenter;
+            public Action AlignBoard;
         }
 
         public static SettingsMenu Create(XRRig rig, Options options)
@@ -55,6 +57,14 @@ namespace Grimgrave.UI
                     new Vector3(0, y, 0), () => options.Calibrate?.Invoke()));
                 rows.Add((parent, y) => UIFactory.Button(parent, "Recenter table", new Vector2(Width - 0.12f, 0.06f),
                     new Vector3(0, y, 0), () => options.Recenter?.Invoke()));
+                rows.Add((parent, y) => menu.piecesButton = UIFactory.Button(parent, PiecesLabel(), new Vector2(Width - 0.12f, 0.06f),
+                    new Vector3(0, y, 0), () =>
+                    {
+                        GameSettings.PhysicalPieces = !GameSettings.PhysicalPieces;
+                        menu.piecesButton.SetLabel(PiecesLabel());
+                    }));
+                rows.Add((parent, y) => UIFactory.Button(parent, "Align map to board", new Vector2(Width - 0.12f, 0.06f),
+                    new Vector3(0, y, 0), () => options.AlignBoard?.Invoke()));
             }
 
             if (options.Role != PlayerRole.Commander)
@@ -88,6 +98,8 @@ namespace Grimgrave.UI
             go.SetActive(false);
             return menu;
         }
+
+        private static string PiecesLabel() => GameSettings.PhysicalPieces ? "Physical pieces: On" : "Physical pieces: Off";
 
         private static string HandLabel() => GameSettings.LeftHanded ? "Weapon hand: Left" : "Weapon hand: Right";
 

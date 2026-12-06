@@ -28,6 +28,16 @@ namespace Grimgrave.Trooper
 
         public bool IsCarried(WeaponType weapon) => carried.Contains(weapon);
 
+        /// <summary>Online Commander only: shows the weapon the host's trooper is holding.</summary>
+        public void SetFromNetwork(WeaponType weapon)
+        {
+            if (carried.Count == 1 && carried[0] == weapon) return;
+            carried.Clear();
+            carried.Add(weapon);
+            activeIndex = 0;
+            Changed?.Invoke();
+        }
+
         public bool CanTake(WeaponType weapon) => !IsCarried(weapon) && Game.Towers.IsWeaponAvailable(weapon);
 
         /// <summary>Takes a weapon from a rack, filling a free slot or replacing the weapon in hand.</summary>

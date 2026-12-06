@@ -178,6 +178,46 @@ namespace Grimgrave.Towers
         /// <summary>The site the trooper is currently building or repairing, for feedback.</summary>
         public TowerSite CurrentWorkSite { get; private set; }
 
+        /// <summary>
+        /// Physical pieces setup: whether ten ruins could stand at these spots (inside the field, clear of the
+        /// chapel and of each other).
+        /// </summary>
+        public bool ValidateRuinLayout(IReadOnlyList<Vector3> positions, out string reason)
+        {
+            float radius = Game.Balance.ruinFootprintRadius;
+            for (int i = 0; i < positions.Count; i++)
+            {
+                Vector3 p = FieldLayout.Flatten(positions[i]);
+                if (!FieldLayout.IsInside(p, radius))
+                {
+                    reason = "A piece is outside the field";
+                    return false;
+                }
+                if (FieldLayout.FlatDistance(p, Vector3.zero) < Core.Radius + radius + PlacementClearance)
+                {
+                    reason = "A piece is too close to the chapel";
+                    return false;
+                }
+                for (int j = i + 1; j < positions.Count; j++)
+                {
+                    if (FieldLayout.FlatDistance(p, positions[j]) < radius * 2f + PlacementClearance)
+                    {
+                        reason = "Two pieces are too close together";
+                        return false;
+                    }
+                }
+            }
+            reason = null;
+            return true;
+        }
+
+        /// <summary>Physical pieces setup: stands the ten ruins where the real pieces are.</summary>
+        public void PlaceRuins(IReadOnlyList<Vector3> positions)
+        {
+            for (int i = 0; i < sites.Count && i < positions.Count; i++)
+                sites[i].PlaceRuin(positions[i]);
+        }
+
         public bool ValidatePlacement(TowerSite site, Vector3 position, out string reason)
         {
             float radius = site.FootprintRadius;

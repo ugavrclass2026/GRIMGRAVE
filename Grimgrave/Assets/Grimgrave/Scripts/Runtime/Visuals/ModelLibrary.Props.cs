@@ -205,5 +205,8 @@ namespace Grimgrave.Visuals
         public static Mesh UnitCube() => Cached("UnitCube", b => b.Box(Vector3.zero, Vector3.one, Color.white));
 
         public static Mesh UnitSphere() => Cached("UnitSphere", b => b.Sphere(Vector3.zero, Vector3.one * 0.5f, 6, 12, Color.white));
+
+        /// <summary>A unit-diameter rod from the origin up to y = 1, for stretching between two points.</summary>
+        public static Mesh UnitRod() => Cached("UnitRod", b => b.Cylinder(Vector3.zero, 0.5f, 0.5f, 1f, 8, Color.white, 0f, true, true));
     }
 }

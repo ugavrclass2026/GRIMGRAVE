@@ -72,6 +72,7 @@ namespace Grimgrave.XR
             Right = BuildHand(Hand.Right, "RightHand");
 
             foreach (var action in actions) action.Enable();
+            HandSkeleton.Create(this);
 
             if (!XRSettings.isDeviceActive)
             {
@@ -95,6 +96,10 @@ namespace Grimgrave.XR
             aim.transform.SetParent(transform, false);
             AddDriver(aim, $"<XRController>{{{usage}}}/pointerPosition", $"<XRController>{{{usage}}}/pointerRotation");
 
+            // With the controllers put down, HandSkeleton keeps this on the tracked index fingertip.
+            var fingertip = new GameObject($"{hand} Fingertip");
+            fingertip.transform.SetParent(transform, false);
+
             handActions[hand] = new HandActions
             {
                 Trigger = Bind($"{hand}Trigger", InputActionType.Value, $"<XRController>{{{usage}}}/trigger"),
@@ -109,6 +114,7 @@ namespace Grimgrave.XR
 
             var handRig = grip.AddComponent<HandRig>();
             handRig.Initialize(hand, aim.transform, transform, 0);
+            handRig.Fingertip = fingertip.transform;
             return handRig;
         }
 

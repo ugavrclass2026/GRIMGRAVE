@@ -38,6 +38,13 @@ namespace Grimgrave.Enemies
         public event Action<Enemy> Died;
         public event Action<Enemy> Damaged;
 
+        /// <summary>Identifies the enemy in online snapshots.</summary>
+        public int NetId { get; internal set; }
+        /// <summary>Online Commander only: a puppet moved by the host's snapshots, with no brain.</summary>
+        public bool IsReplica { get; private set; }
+        private Vector3 replicaTarget;
+        private Quaternion replicaRotation;
+
         private EnemyBrain brain;
         private float thinkTimer;
         private float attackCooldown;
@@ -70,10 +77,47 @@ namespace Grimgrave.Enemies
             if (brain.UsesPathfinding) path = new NavMeshPath();
         }
 
+        /// <summary>Online Commander only: sets up a puppet that follows the host instead of thinking.</summary>
+        public void InitializeReplica(EnemyDefinition definition, int netId)
+        {
+            Definition = definition;
+            NetId = netId;
+            IsReplica = true;
+            Health = new HealthPool(1f);
+            replicaTarget = transform.position;
+            replicaRotation = transform.rotation;
+        }
+
+        /// <summary>Online Commander only: the latest position, facing and health from the host.</summary>
+        public void ApplyNetworkState(Vector3 position, float yaw, float healthFraction)
+        {
+            replicaTarget = position;
+            replicaRotation = Quaternion.Euler(0f, yaw, 0f);
+            Health.SetFromNetwork(1f, Mathf.Max(0.001f, healthFraction));
+        }
+
+        /// <summary>Online Commander only: the host reported this enemy dead.</summary>
+        public void ReplicaDie()
+        {
+            if (!IsAlive) return;
+            Health.SetFromNetwork(1f, 0f);
+            Die();
+        }
+
         private void Update()
         {
             if (!IsAlive || !Game.IsRunning) return;
             float dt = Time.deltaTime;
+
+            if (IsReplica)
+            {
+                // Glide toward the last reported position, so 10 updates a second still look smooth.
+                Vector3 before = transform.position;
+                transform.position = Vector3.Lerp(transform.position, replicaTarget, 1f - Mathf.Exp(-12f * dt));
+                transform.rotation = Quaternion.Slerp(transform.rotation, replicaRotation, 1f - Mathf.Exp(-12f * dt));
+                Velocity = (transform.position - before) / Mathf.Max(dt, 0.0001f);
+                return;
+            }
 
             TickStatuses(dt);
             if (!IsAlive) return;
@@ -216,7 +260,7 @@ namespace Grimgrave.Enemies
 
         public void TakeDamage(in DamageInfo damage)
         {
-            if (!IsAlive) return;
+            if (!IsAlive || IsReplica) return;
 
             float amount = damage.Amount;
             if (damage.Type == DamageType.Fire && IsTarred)

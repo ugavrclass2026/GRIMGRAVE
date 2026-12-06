@@ -17,9 +17,12 @@ namespace Grimgrave.EditorTools
     {
         private const string PipelineAssetPath = "Assets/Settings/Mobile_RPAsset.asset";
 
-        /// <summary>Quest support plus the Quest 2 (Touch) and Quest 3 (Touch Plus) controller profiles.</summary>
+        /// <summary>
+        /// Quest support, the Quest 2 (Touch) and Quest 3 (Touch Plus) controller profiles, and bare hands:
+        /// XR Hands' joint tracking draws the hands and drives fingertip presses with physical pieces.
+        /// </summary>
         private static readonly string[] RequiredFeatures =
-            { "MetaQuestFeature", "OculusTouchControllerProfile", "MetaQuestTouchPlusControllerProfile" };
+            { "MetaQuestFeature", "OculusTouchControllerProfile", "MetaQuestTouchPlusControllerProfile", "HandInteractionProfile", "HandTracking" };
 
         public static void Apply()
         {
@@ -44,23 +47,32 @@ namespace Grimgrave.EditorTools
             EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
         }
 
+        /// <summary>Makes sure every OpenXR feature the game needs is on; run before each build.</summary>
+        public static void EnableRequiredFeatures() => ConfigureOpenXR();
+
         private static void ConfigureOpenXR()
         {
             var generalSettings = XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Android);
             if (generalSettings != null && generalSettings.Manager != null)
                 generalSettings.InitManagerOnStart = true;
 
+            // Picks up features from packages added since the settings were made (XR Hands' hand tracking).
+            UnityEditor.XR.OpenXR.Features.FeatureHelpers.RefreshFeatures(BuildTargetGroup.Android);
             var settings = OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android);
             if (settings == null) return;
             settings.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
+            var found = new System.Collections.Generic.HashSet<string>();
             foreach (var feature in settings.GetFeatures())
             {
                 if (RequiredFeatures.Contains(feature.GetType().Name))
                 {
                     feature.enabled = true;
+                    found.Add(feature.GetType().Name);
                     EditorUtility.SetDirty(feature);
                 }
             }
+            foreach (var name in RequiredFeatures.Where(n => !found.Contains(n)))
+                Debug.LogWarning($"[Grimgrave] OpenXR feature {name} not found for Android; is its package installed?");
             EditorUtility.SetDirty(settings);
         }
 

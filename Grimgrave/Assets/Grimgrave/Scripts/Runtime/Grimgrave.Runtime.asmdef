@@ -6,7 +6,9 @@
         "Unity.TextMeshPro",
         "Unity.RenderPipelines.Universal.Runtime",
         "Unity.RenderPipelines.Core.Runtime",
-        "Unity.XR.Management"
+        "Unity.XR.Management",
+        "Unity.XR.Hands",
+        "VelNet"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

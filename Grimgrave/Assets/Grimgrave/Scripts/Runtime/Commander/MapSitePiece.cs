@@ -19,6 +19,9 @@ namespace Grimgrave.Commander
         private GameObject ghost;
         private GameObject hoverRing;
         private GameObject selectedRing;
+        private GameObject problemRing;
+        private Vector3? physicalPosition;
+        private bool physicalProblem;
         private WorldBar healthBar;
         private WorldBar progressBar;
         private int hoverCount;
@@ -51,6 +54,9 @@ namespace Grimgrave.Commander
             selectedRing = VisualFactory.CreateMesh("Selected", ModelLibrary.UnitRing(), transform, VisualFactory.Additive(Palette.Holy), Layers.Commander);
             selectedRing.transform.localPosition = Vector3.up * 0.2f;
             selectedRing.transform.localScale = Vector3.one * 3.2f;
+            problemRing = VisualFactory.CreateMesh("Problem", ModelLibrary.UnitRing(), transform, VisualFactory.Additive(Palette.Invalid), Layers.Commander);
+            problemRing.transform.localPosition = Vector3.up * 0.25f;
+            problemRing.SetActive(false);
 
             healthBar = WorldBar.Create(transform, Vector3.up * 11f, 4f, 0.5f, new Color(0.75f, 0.12f, 0.1f), Layers.Commander);
             progressBar = WorldBar.Create(transform, Vector3.up * 9.5f, 4f, 0.5f, Palette.Holy, Layers.Commander);
@@ -65,11 +71,12 @@ namespace Grimgrave.Commander
             if (ghost != null) Destroy(ghost);
             ghost = null;
 
-            transform.localPosition = Site.Position;
+            transform.localPosition = physicalPosition ?? Site.Position;
             transform.localRotation = Site.transform.rotation;
 
             Mesh mesh = Site.IsBuilt ? ModelLibrary.Tower(Site.Definition.type, Site.Upgrade).Body : ModelLibrary.Ruin(Site.RuinVariant);
-            body = VisualFactory.CreateMesh("Body", mesh, transform, null, Layers.Commander);
+            var tint = physicalProblem ? VisualFactory.Opaque(Palette.Invalid) : null;
+            body = VisualFactory.CreateMesh("Body", mesh, transform, tint, Layers.Commander);
             body.transform.localScale = Vector3.one * PieceScale;
             AddTurret(body.transform);
 
@@ -92,6 +99,21 @@ namespace Grimgrave.Commander
             turret.transform.localPosition = model.TurretPivot;
         }
 
+        /// <summary>
+        /// Physical pieces: draws this piece where the real one stands instead of at its tower, red when the
+        /// tower can't work there (it is switched off until the piece is moved somewhere valid). Null puts it back.
+        /// </summary>
+        public void ShowPhysical(Vector3? position, bool problem)
+        {
+            if (physicalPosition == position && physicalProblem == problem) return;
+            bool rebuild = physicalProblem != problem;
+            physicalPosition = position;
+            physicalProblem = problem;
+            transform.localPosition = position ?? Site.Position;
+            problemRing.SetActive(problem);
+            if (rebuild) Rebuild();
+        }
+
         /// <summary>Hides the piece's own body while the commander carries a stand-in in their hand.</summary>
         public void SetCarried(bool carried)
         {
@@ -104,6 +126,9 @@ namespace Grimgrave.Commander
         {
             hoverRing.SetActive(hoverCount > 0 && !IsSelected);
             selectedRing.SetActive(IsSelected);
+            if (physicalPosition.HasValue) transform.localPosition = physicalPosition.Value;
+            if (problemRing.activeSelf)
+                problemRing.transform.localScale = Vector3.one * (3f + Mathf.Sin(Time.time * 6f) * 0.25f);
             if (Site.IsHeld) return;
 
             bool damaged = Site.IsBuilt && Site.Health.Fraction < 0.999f;

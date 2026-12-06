@@ -25,10 +25,22 @@ namespace Grimgrave.Core
             SceneManager.LoadScene(GameScene);
         }
 
-        public static void Retry() => StartGame(LocalRole);
+        public static void Retry()
+        {
+            // Online, both machines must restart together: the host picks a new seed and tells the partner.
+            if (Net.NetSession.InMatch)
+            {
+                Net.NetSession.Instance.RequestRestart();
+                return;
+            }
+            StartGame(LocalRole);
+        }
 
         public static void ReturnToMenu()
         {
+            var session = Net.NetSession.Instance;
+            if (session != null && session.TrackingOnly) Net.NetSession.GoOffline(); // only connected for the table camera
+            else if (session != null) session.LeaveMatch();
             UnityEngine.Time.timeScale = 1f;
             SceneManager.LoadScene(MenuScene);
         }

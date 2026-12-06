@@ -44,6 +44,13 @@ namespace Grimgrave.UI
             pressedInside = false;
         }
 
+        public override void OnPoke()
+        {
+            if (!Interactable) return;
+            UIPointer.PlayClick();
+            onClick?.Invoke();
+        }
+
         protected override void Refresh()
         {
             if (background == null) return;

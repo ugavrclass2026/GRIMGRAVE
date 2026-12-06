@@ -27,6 +27,8 @@ namespace Grimgrave.FieldEvents
 
         public Vector3 Position => transform.position;
         public bool IsActive { get; private set; } = true;
+        /// <summary>Identifies the event in online snapshots.</summary>
+        public int NetId { get; internal set; }
 
         public event Action<FieldEvent> Ended;
 
