@@ -39,7 +39,6 @@ namespace Grimgrave.Commander
         private PhysicalBoard board;
         private FingerInput fingers;
         private UIButton ledgerSettings;
-        private bool setupStarted;
 
         private enum AlignStep { None, NearLeft, NearRight, FineTune }
         private AlignStep alignStep;
@@ -134,12 +133,6 @@ namespace Grimgrave.Commander
                 recentered = true;
                 if (board.Active && GameSettings.BoardPose.HasValue) ApplyBoardPose(GameSettings.BoardPose.Value);
                 else table.Recenter(rig.Head, rig.transform.position);
-            }
-            if (!setupStarted && Game.IsRunning)
-            {
-                // Physical pieces: nothing happens until all ten pieces stand on the board.
-                setupStarted = true;
-                board.BeginSetupIfActive();
             }
 
             if (promptHideTime > 0f && Time.unscaledTime > promptHideTime && alignStep == AlignStep.None && !calibrating)

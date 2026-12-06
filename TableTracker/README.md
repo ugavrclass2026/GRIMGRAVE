@@ -66,8 +66,9 @@ missed, lower "brightness min".
 ## In the game (Commander)
 
 Physical pieces are played with bare hands: put the controllers down, and the Quest switches to hand
-tracking (turn on **Settings > Movement tracking > Hand and body tracking** on the headset first). A small
-glowing dot sits on each index fingertip.
+tracking (turn on **Settings > Movement tracking > Hand and body tracking** on the headset first). Your
+hands show up as pale bone hands, with a glowing dot on each index fingertip: that dot is what presses
+buttons.
 
 - **Buttons**: press them with a fingertip.
 - **Ping**: tap the real table (the map) with a fingertip, away from any piece.
@@ -86,8 +87,9 @@ glowing dot sits on each index fingertip.
 
 ### A match
 
-1. **Setup.** The match waits (no waves, no gold) until all 10 pieces stand on the map, spread apart,
-   clear of the chapel in the middle, and stay still for a moment. The ruins then appear exactly where
+1. **Setup.** The match waits (no waves, no gold) until the map is lined up with the board and all 10
+   pieces stand on the map, spread apart, clear of the chapel in the middle, and stay still for a moment.
+   This also happens if you switch **Physical pieces** on partway through a match. The ruins then appear exactly where
    the pieces are, and the countdown to the first wave starts.
 2. **Moving.** Any piece can be picked up and moved, ruins included. Set it down somewhere valid and after
    about half a second its building moves there (a built tower powers up again, like carrying it in VR).

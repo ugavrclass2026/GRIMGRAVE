@@ -87,6 +87,7 @@ namespace Grimgrave.Commander
         private readonly List<Vector3> lastSetupPieces = new List<Vector3>();
         private float setupStillSince;
         private string setupProblem;
+        private bool setupDone;
 
         /// <summary>Waiting for the ten pieces before the match starts.</summary>
         public bool InSetup { get; private set; }
@@ -156,10 +157,13 @@ namespace Grimgrave.Commander
 
         // ---- Setup ------------------------------------------------------------------------------
 
-        /// <summary>At the start of a match with physical pieces on: hold it until the board is set up.</summary>
+        /// <summary>
+        /// Holds the match (no waves, no gold) until the board is set up. Runs once per match, as soon as the
+        /// match is running with physical pieces on, whether they were on from the start or switched on later.
+        /// </summary>
         public void BeginSetupIfActive()
         {
-            if (!Active) return;
+            if (!Active || InSetup || setupDone || !Game.IsRunning) return;
             InSetup = true;
             setupStillSince = Time.unscaledTime;
             foreach (var piece in map.SitePieces) piece.gameObject.SetActive(false);
@@ -192,6 +196,12 @@ namespace Grimgrave.Commander
 
             setupProblem = null;
             bool ready = setupPieces.Count == PieceCount && Game.Towers.ValidateRuinLayout(setupPieces, out setupProblem);
+            if (ready && !GameSettings.BoardPose.HasValue)
+            {
+                // The ruins go where the pieces are, so the map has to be lined up with the board first.
+                ready = false;
+                setupProblem = "Line the map up with the board first:\nSettings > Align map to board";
+            }
             if (!ready || !still) setupStillSince = Time.unscaledTime;
             if (ready && Time.unscaledTime - setupStillSince >= SetupStillTime) FinishSetup(setupPieces);
         }
@@ -200,6 +210,7 @@ namespace Grimgrave.Commander
         {
             var ruins = new List<Vector3>(positions);
             InSetup = false;
+            setupDone = true;
             setupLabel.text = "";
             if (NetSession.IsReplica)
             {
@@ -239,6 +250,7 @@ namespace Grimgrave.Commander
 
         private void Update()
         {
+            BeginSetupIfActive();
             if (pendingData != null)
             {
                 var data = pendingData;
@@ -466,7 +478,7 @@ namespace Grimgrave.Commander
 
         private string DescribeSetup()
         {
-            if (!HasSignal) return "Waiting for the table camera...";
+            if (!HasSignal) return "Waves are held until the board is set up.\nWaiting for the table camera...";
             int count = setupPieces.Count;
             if (count < PieceCount) return $"Stand all {PieceCount} pieces on the board\n{count} / {PieceCount}";
             if (count > PieceCount) return $"Only {PieceCount} pieces on the board, please\n{count} / {PieceCount}";

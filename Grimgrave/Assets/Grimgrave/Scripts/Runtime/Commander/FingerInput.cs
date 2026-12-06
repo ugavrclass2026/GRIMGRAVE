@@ -67,7 +67,7 @@ namespace Grimgrave.Commander
 
         private void UpdateFinger(Finger finger)
         {
-            bool tracked = board.Active && finger.Hand.IsHandTracked;
+            bool tracked = finger.Hand.IsHandTracked;
             if (tracked != finger.WasTracked)
             {
                 finger.WasTracked = tracked;
@@ -117,7 +117,7 @@ namespace Grimgrave.Commander
         {
             float height = Vector3.Dot(tip - map.Content.position, map.Up);
             if (height > LiftHeight) finger.Lifted = true;
-            if (!finger.Lifted || height > TouchHeight || !Game.IsRunning) return;
+            if (!board.Active || !finger.Lifted || height > TouchHeight || !Game.IsRunning) return;
 
             Vector3 field = map.WorldToField(tip);
             if (Mathf.Abs(field.x) > FieldLayout.HalfSize || Mathf.Abs(field.z) > FieldLayout.HalfSize) return;
