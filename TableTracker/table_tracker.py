@@ -35,6 +35,11 @@ ROOM_NAME = "grimgrave-scarlet"
 MSG_PIECES = 9
 MSG_SITES = 10
 
+# The upgrade platform: a circle on the table to the Commander's right, outside the map. A piece set on it
+# opens that building's tower / upgrade menu in the game. Same numbers as PhysicalBoard.cs.
+PLATFORM_CENTER = (40.0, 0.0)
+PLATFORM_RADIUS = 6.0
+
 # Marker ids: 0 far-left, 1 far-right, 2 near-right, 3 near-left (as seen from the Commander's seat).
 MARKER_NAMES = {0: "far-left", 1: "far-right", 2: "near-right", 3: "near-left"}
 
@@ -59,6 +64,7 @@ DEFAULT_SITES = (
 )
 
 GREEN, RED, YELLOW, WHITE, GREY, CYAN = (80, 220, 80), (60, 60, 255), (40, 220, 255), (255, 255, 255), (150, 150, 150), (230, 200, 60)
+GOLD = (60, 190, 240)
 
 
 def load_config(args):
@@ -188,6 +194,7 @@ class Tracker:
         self.markers_seen = {}
         self.game_sites = None      # [(x, y, status)] from the Commander's game
         self.game_sites_time = 0.0
+        self.game_setup = False     # the game is waiting for all ten pieces to be stood on the board
         self.marker_corners = ()
         self.clicking = []          # corners clicked so far during click calibration
         self.mask = None
@@ -207,6 +214,8 @@ class Tracker:
                 break
             x, z, status = struct.unpack_from("<ffB", data, off)
             sites.append((x, z, status))
+        end = 2 + count * 9
+        self.game_setup = len(data) > end and data[end] == 1
         self.game_sites = sites
         self.game_sites_time = time.time()
 
@@ -249,11 +258,15 @@ class Tracker:
         tol, s, v = int(cfg["hue_tolerance"]), int(cfg["sat_min"]), int(cfg["val_min"])
         mask = cv2.inRange(hsv, (0, s, v), (tol, 255, 255)) | cv2.inRange(hsv, (180 - tol, s, v), (180, 255, 255))
 
-        # Only look inside the map area.
+        # Only look inside the map area and on the upgrade platform.
         m = cfg["map_half_size_cm"]
-        region = np.array([self.pose.board_to_image(x, y) for x, y in ((-m, -m), (m, -m), (m, m), (-m, m))], np.int32)
         area_mask = np.zeros_like(mask)
-        cv2.fillConvexPoly(area_mask, region, 255)
+        px, py = PLATFORM_CENTER
+        r = PLATFORM_RADIUS + 1.5
+        for corners in (((-m, -m), (m, -m), (m, m), (-m, m)),
+                        ((px - r, py - r), (px + r, py - r), (px + r, py + r), (px - r, py + r))):
+            region = np.array([self.pose.board_to_image(x, y) for x, y in corners], np.int32)
+            cv2.fillConvexPoly(area_mask, region, 255)
         mask &= area_mask
         kernel = np.ones((5, 5), np.uint8)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
@@ -289,7 +302,7 @@ class Tracker:
         for u, v in centroids:
             # A blob's centre is (roughly) the middle of the piece, half its height above the table.
             x, y = self.pose.image_to_board(u, v, half)
-            if abs(x) <= m and abs(y) <= m:
+            if (abs(x) <= m and abs(y) <= m) or on_platform(x, y, 1.5):
                 self.pieces.append((x, y))
                 self.blobs.append((u, v))
 
@@ -337,6 +350,10 @@ class Tracker:
             m = self.config["map_half_size_cm"] - 1
             outline = np.array([self.pose.board_to_image(x, y) for x, y in ((-m, -m), (m, -m), (m, m), (-m, m))], np.int32)
             cv2.polylines(view, [outline], True, GREY, 1, cv2.LINE_AA)
+            px, py = PLATFORM_CENTER
+            ring = np.array([self.pose.board_to_image(px + PLATFORM_RADIUS * math.cos(a), py + PLATFORM_RADIUS * math.sin(a))
+                             for a in np.linspace(0, 2 * math.pi, 32, endpoint=False)], np.int32)
+            cv2.polylines(view, [ring], True, GOLD, 1, cv2.LINE_AA)
             for x, y, status in self.sites():
                 u, v = self.pose.board_to_image(x, y)
                 cv2.circle(view, (u, v), 9, site_colour(status), 2, cv2.LINE_AA)
@@ -370,13 +387,16 @@ class Tracker:
         """A top-down view of the board as the tracker understands it (Commander's seat at the bottom)."""
         size = height
         panel = np.full((size, size, 3), 30, np.uint8)
-        scale = size / 70.0  # 70 cm across
+        scale = size / 85.0  # 85 cm across: the map and the upgrade platform to its right
 
         def to_px(x, y):
-            return int(size / 2 + x * scale), int(size / 2 - y * scale)
+            return int((x + 35) * scale), int(size / 2 - y * scale)
 
         cv2.rectangle(panel, to_px(-30, 30), to_px(30, -30), (60, 60, 60), 1)
         cv2.circle(panel, to_px(0, 0), int(3 * scale), GREY, 1, cv2.LINE_AA)
+        cv2.circle(panel, to_px(*PLATFORM_CENTER), int(PLATFORM_RADIUS * scale), GOLD, 1, cv2.LINE_AA)
+        lx, ly = to_px(PLATFORM_CENTER[0] - 5, PLATFORM_CENTER[1] - PLATFORM_RADIUS - 3)
+        cv2.putText(panel, "upgrade", (lx, ly), cv2.FONT_HERSHEY_SIMPLEX, 0.4, GOLD, 1, cv2.LINE_AA)
         for i, (x, y) in self.pose.marker_board_points().items():
             colour = CYAN if i in self.markers_seen else GREY
             cv2.rectangle(panel, to_px(x - 2, y + 2), to_px(x + 2, y - 2), colour, 1)
@@ -384,7 +404,7 @@ class Tracker:
             cv2.circle(panel, to_px(x, y), int(1.6 * scale), site_colour(status), 1, cv2.LINE_AA)
         for x, y in self.pieces:
             cv2.circle(panel, to_px(x, y), int(1.27 * scale), (40, 40, 230), -1, cv2.LINE_AA)
-        cv2.putText(panel, "Commander", (size // 2 - 45, size - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, GREY, 1, cv2.LINE_AA)
+        cv2.putText(panel, "Commander", (to_px(0, 0)[0] - 45, size - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, GREY, 1, cv2.LINE_AA)
         return panel
 
     def status_lines(self):
@@ -408,16 +428,25 @@ class Tracker:
             fov = math.degrees(2 * math.atan(self.frame_width / 2 / self.pose.focal)) if self.pose.focal else 0
             lines.append((f"Board found - camera {c[2]:.0f} cm above it, lens {fov:.0f} deg", GREEN))
         lines.append((f"Pieces: {len(self.pieces)}", WHITE))
-        if self.game_sites is not None and time.time() - self.game_sites_time < 3:
-            lines.append(("Circles: towers in the game (green = piece on it)", GREY))
+        live = self.game_sites is not None and time.time() - self.game_sites_time < 3
+        if live and self.game_setup:
+            on_map = sum(1 for x, y in self.pieces if not on_platform(x, y, 1.5))
+            lines.append((f"Setup: stand all 10 pieces on the map, spread apart ({on_map}/10)", YELLOW))
+        if live:
+            lines.append(("Circles: towers in the game (green = on it, red = can't go there, gold = on platform)", GREY))
         else:
             lines.append(("Circles: starting spots (game not sending yet)", GREY))
         return lines
 
 
 def site_colour(status):
-    # 0 no piece, 1 piece on it, 2 piece moved and settling, 3 piece somewhere the tower can't go
-    return {1: GREEN, 2: YELLOW, 3: RED}.get(status, GREY)
+    # 0 no piece, 1 piece on it, 2 piece moved and settling, 3 piece somewhere the tower can't go,
+    # 4 piece on the upgrade platform
+    return {1: GREEN, 2: YELLOW, 3: RED, 4: GOLD}.get(status, GREY)
+
+
+def on_platform(x, y, margin=0.0):
+    return math.hypot(x - PLATFORM_CENTER[0], y - PLATFORM_CENTER[1]) <= PLATFORM_RADIUS + margin
 
 
 def open_camera(index):

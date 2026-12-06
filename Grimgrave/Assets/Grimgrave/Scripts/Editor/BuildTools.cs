@@ -19,6 +19,9 @@ namespace Grimgrave.EditorTools
 
             // Online play uses raw sockets, which "Auto" doesn't always detect, so ask for the permission outright.
             PlayerSettings.Android.forceInternetPermission = true;
+            // Bare-hand input (physical pieces) needs the hand interaction profile; older checkouts have it off.
+            QuestSettings.EnableRequiredFeatures();
+            AssetDatabase.SaveAssets();
 
             Directory.CreateDirectory(Path.GetDirectoryName(OutputPath) ?? "Builds");
             var options = new BuildPlayerOptions

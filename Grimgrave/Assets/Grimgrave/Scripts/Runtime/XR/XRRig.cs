@@ -42,7 +42,7 @@ namespace Grimgrave.XR
 
         private sealed class HandActions
         {
-            public InputAction Trigger, Grip, Stick, Primary, Secondary, Menu;
+            public InputAction Trigger, Grip, Stick, Primary, Secondary, Menu, HandTracked;
         }
 
         public static XRRig Create(string name, Vector3 position, float yaw, int cullingMask, bool seated)
@@ -95,6 +95,12 @@ namespace Grimgrave.XR
             aim.transform.SetParent(transform, false);
             AddDriver(aim, $"<XRController>{{{usage}}}/pointerPosition", $"<XRController>{{{usage}}}/pointerRotation");
 
+            // With the controllers put down, OpenXR's hand interaction profile tracks the hand itself; its poke
+            // pose is the index fingertip.
+            var poke = new GameObject($"{hand} Fingertip");
+            poke.transform.SetParent(transform, false);
+            AddDriver(poke, $"<HandInteraction>{{{usage}}}/pokePosition", $"<HandInteraction>{{{usage}}}/pokeRotation");
+
             handActions[hand] = new HandActions
             {
                 Trigger = Bind($"{hand}Trigger", InputActionType.Value, $"<XRController>{{{usage}}}/trigger"),
@@ -104,11 +110,13 @@ namespace Grimgrave.XR
                 Primary = Bind($"{hand}Primary", InputActionType.Button, $"<XRController>{{{usage}}}/primaryButton"),
                 Secondary = Bind($"{hand}Secondary", InputActionType.Button, $"<XRController>{{{usage}}}/secondaryButton"),
                 Menu = Bind($"{hand}Menu", InputActionType.Button, $"<XRController>{{{usage}}}/menu",
-                    $"<XRController>{{{usage}}}/menuButton")
+                    $"<XRController>{{{usage}}}/menuButton"),
+                HandTracked = Bind($"{hand}HandTracked", InputActionType.Button, $"<HandInteraction>{{{usage}}}/isTracked")
             };
 
             var handRig = grip.AddComponent<HandRig>();
             handRig.Initialize(hand, aim.transform, transform, 0);
+            handRig.Fingertip = poke.transform;
             return handRig;
         }
 
@@ -158,6 +166,7 @@ namespace Grimgrave.XR
             var a = handActions[hand];
             input.Set(a.Trigger.ReadValue<float>(), a.Grip.ReadValue<float>(), a.Stick.ReadValue<Vector2>(),
                 a.Primary.IsPressed(), a.Secondary.IsPressed(), a.Menu.IsPressed());
+            GetHand(hand).IsHandTracked = a.HandTracked.IsPressed();
         }
 
         /// <summary>Moves the rig so the player's feet land on <paramref name="feet"/>.</summary>

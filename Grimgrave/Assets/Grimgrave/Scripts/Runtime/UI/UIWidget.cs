@@ -23,6 +23,8 @@ namespace Grimgrave.UI
         public virtual void OnPointerDown(UIPointer pointer, Vector3 point) { }
         public virtual void OnPointerDrag(UIPointer pointer, Vector3 point) { }
         public virtual void OnPointerUp(UIPointer pointer) { }
+        /// <summary>A fingertip pressed into the widget (hand tracking).</summary>
+        public virtual void OnPoke() { }
 
         public void SetInteractable(bool interactable)
         {

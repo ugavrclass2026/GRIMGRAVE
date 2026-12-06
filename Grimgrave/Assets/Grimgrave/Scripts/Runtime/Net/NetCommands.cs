@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using Grimgrave.Core;
 using Grimgrave.Towers;
@@ -18,6 +19,7 @@ namespace Grimgrave.Net
         private const byte BeginMove_ = 5;
         private const byte EndMove_ = 6;
         private const byte Ping_ = 7;
+        private const byte Board_ = 8;
 
         public static byte[] Order(int site, TowerType type) => new[] { NetSession.MsgCommand, Order_, (byte)site, (byte)type };
         public static byte[] CancelOrder(int site) => new[] { NetSession.MsgCommand, CancelOrder_, (byte)site };
@@ -26,6 +28,39 @@ namespace Grimgrave.Net
         public static byte[] BeginMove(int site) => new[] { NetSession.MsgCommand, BeginMove_, (byte)site };
         public static byte[] EndMove(int site, Vector3 position) => WithPosition(EndMove_, site, position);
         public static byte[] Ping(Vector3 position) => WithPosition(Ping_, 0, position);
+
+        /// <summary>
+        /// Physical pieces setup. With no positions: hold the match until the Commander's board is set up.
+        /// With ten: stand the ruins there and start.
+        /// </summary>
+        public static byte[] Board(IReadOnlyList<Vector3> ruins)
+        {
+            using var stream = new MemoryStream();
+            using var writer = new BinaryWriter(stream);
+            writer.Write(NetSession.MsgCommand);
+            writer.Write(Board_);
+            writer.Write((byte)(ruins?.Count ?? 0));
+            if (ruins != null)
+                foreach (var p in ruins)
+                {
+                    writer.Write(p.x);
+                    writer.Write(p.z);
+                }
+            return stream.ToArray();
+        }
+
+        /// <summary>Applies a board setup step, on whichever machine runs the simulation.</summary>
+        public static void ApplyBoard(IReadOnlyList<Vector3> ruins)
+        {
+            if (ruins == null || ruins.Count == 0)
+            {
+                Game.Manager.SetWaitingForBoard(true);
+                return;
+            }
+            Game.Towers.PlaceRuins(ruins);
+            Game.Manager.SetWaitingForBoard(false);
+            Game.Waves.RestartPreparation();
+        }
 
         private static byte[] WithPosition(byte command, int site, Vector3 position)
         {
@@ -74,6 +109,12 @@ namespace Grimgrave.Net
                     break;
                 case Ping_:
                     Game.Pings.Place(new Vector3(reader.ReadSingle(), 0f, reader.ReadSingle()));
+                    break;
+                case Board_:
+                    // index holds the number of ruins here
+                    var ruins = new List<Vector3>();
+                    for (int i = 0; i < index; i++) ruins.Add(new Vector3(reader.ReadSingle(), 0f, reader.ReadSingle()));
+                    ApplyBoard(ruins);
                     break;
             }
         }

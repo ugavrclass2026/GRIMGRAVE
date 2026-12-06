@@ -1,15 +1,15 @@
 # Table tracker
 
-Lets the Commander move towers by moving real pieces on a real table. A webcam on a laptop watches the
-board, finds the red pieces, and sends their positions to the Commander's game through the same VelNet
-room the game uses. In VR, the war map sits exactly where the real board is, so reaching for a tower means
-touching a real piece.
+Lets the Commander play with real pieces on a real table, with bare hands and no controllers. A webcam on a
+laptop watches the board, finds the red pieces, and sends their positions to the Commander's game through
+the same VelNet room the game uses. In VR, the war map sits exactly where the real board is, so reaching for
+a building means touching a real piece.
 
 ## What you need
 
 - The 10 red pieces (1 in wide, 2 in tall).
 - A poster board, about 22 × 28 in. Any plain, light, non-shiny surface works.
-- `Markers.pdf` printed at 100% / "Actual size" (4 pages, one marker each).
+- `Markers.pdf` printed at 100% / "Actual size" (5 pages: one marker each, and the upgrade platform).
 - A webcam on a laptop, with Python 3 (`pip install -r requirements.txt`).
 
 ## Set up the board
@@ -24,10 +24,13 @@ touching a real piece.
 4. Put the long side left to right. The map is 60 cm across (1 cm on the board = 1 m in the game), and its
    centre is the centre of the four markers. The tracker looks for pieces up to 31 cm from that centre, so
    keep other red things out of that area.
+5. Tape the **upgrade platform** page with its cross **40 cm to the right** of the map's centre, level with
+   it (from the Commander's seat). It can hang off the edge of the poster board; it only needs to be flat
+   on the table and in the camera's view.
 
 ## Mount the camera
 
-The whole board and all four markers must be in view. Higher and straighter down is better, but any
+The whole board, all four markers and the upgrade platform must be in view. Higher and straighter down is better, but any
 steady angle from about 45° up works: the tracker works out the angle from the markers. Without a tripod:
 
 - clip it to the top of a monitor or laptop screen on the far side of the table, tilted down;
@@ -51,8 +54,10 @@ The window shows the camera view, and a top-down panel with the Commander's seat
 - **Board found** (green): all four markers were seen. If one gets covered later, the tracker keeps
   its last position, since the camera doesn't move.
 - **White crosses**: the pieces it found, with their positions in cm.
-- **Circles**: where the towers are in the game. Green means the piece is on its tower, yellow means it's
-  settling, red means the tower can't go there (or only built towers can move).
+- **Circles**: where the buildings are in the game. Green means the piece is on its building, yellow means
+  it's settling, red means the building can't go there, gold means it's on the upgrade platform.
+- **Gold ring**: the upgrade platform.
+- **Setup**: while the game is waiting for the pieces, a yellow line counts how many are on the map.
 
 Keys: **t** opens the colour sliders, **m** shows what it thinks is red, **s** saves the settings,
 **q** quits. If skin or a red sleeve gets picked up, raise "saturation min". If pieces in shadow are
@@ -60,20 +65,41 @@ missed, lower "brightness min".
 
 ## In the game (Commander)
 
-1. Start the tracker first; it joins the game's room by itself.
-2. In the Commander's settings (menu button), turn **Physical pieces: On**. This also works offline with
-   the AI Trooper.
-3. **Align map to board**: touch the centre of the near-left marker with a controller's tip and pull the
-   trigger, then the near-right one. Then touch a few real pieces. The gold rings show where the camera
-   sees them, so use the left stick to slide the map and the right stick to turn it or change its height
-   until they line up. Pull the trigger to finish, or grip to cancel. The game remembers this until you
-   use **Recenter table**.
-4. Put each piece on its tower spot (the tracker's circles turn green).
+Physical pieces are played with bare hands: put the controllers down, and the Quest switches to hand
+tracking (turn on **Settings > Movement tracking > Hand and body tracking** on the headset first). A small
+glowing dot sits on each index fingertip.
 
-During play, lift a built tower's piece and set it down somewhere else. After about half a second the
-tower moves there and powers up again, just like carrying it in VR. Covering a piece with your hand, or
-lifting it and putting it back, does nothing. The virtual grab is switched off while physical pieces are
-on, so the real pieces and the virtual ones can't disagree.
+- **Buttons**: press them with a fingertip.
+- **Ping**: tap the real table (the map) with a fingertip, away from any piece.
+- **Settings**: the **Settings** button at the bottom of the "INCOMING" ledger on the left (controllers'
+  menu buttons still work too).
+
+### First time
+
+1. Start the tracker first; it joins the game's room by itself.
+2. In the Commander's settings, turn **Physical pieces: On**. This also works offline with the AI Trooper.
+3. **Align map to board**. With hands: hold a fingertip still on the centre of the near-left marker until
+   it clicks (about a second), then on the near-right one. The map is saved straight away. With
+   controllers: touch each marker centre with a controller's tip and pull the trigger, then line up the
+   gold rings under the real pieces (left stick slides, right stick turns and raises), trigger to finish,
+   grip to cancel. The game remembers this until you use **Recenter table**.
+
+### A match
+
+1. **Setup.** The match waits (no waves, no gold) until all 10 pieces stand on the map, spread apart,
+   clear of the chapel in the middle, and stay still for a moment. The ruins then appear exactly where
+   the pieces are, and the countdown to the first wave starts.
+2. **Moving.** Any piece can be picked up and moved, ruins included. Set it down somewhere valid and after
+   about half a second its building moves there (a built tower powers up again, like carrying it in VR).
+   Set it down somewhere invalid (outside the field, too close to the chapel or another building, on top
+   of enemies) and the building turns red and stops working where the piece stands, until you move it back
+   to a valid spot.
+3. **Building and upgrading.** Set a piece on the upgrade platform to your right. A menu opens above it:
+   choose a tower for a ruin, or an upgrade for a built tower. Then set the piece back on the map; the
+   Trooper builds it there. Lifting a piece off the platform closes the menu.
+
+Covering a piece with your hand, or lifting it and putting it back, does nothing. The virtual grab is
+switched off while physical pieces are on, so the real pieces and the virtual ones can't disagree.
 
 ## No markers? Click four corners instead
 

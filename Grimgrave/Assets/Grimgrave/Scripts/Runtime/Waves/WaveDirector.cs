@@ -38,6 +38,12 @@ namespace Grimgrave.Waves
             Announce(1, Game.Balance.firstWaveDelay);
         }
 
+        /// <summary>Starts the first wave's preparation time over (after the physical board was set up).</summary>
+        public void RestartPreparation()
+        {
+            if (WaveNumber <= 1 && !IsSpawning) countdown = Game.Balance.firstWaveDelay;
+        }
+
         private void Announce(int number, float delay)
         {
             CurrentPlan = WaveGenerator.Generate(number, Game.Database, new System.Random(unchecked(seed * 31 + number)));
@@ -71,7 +77,7 @@ namespace Grimgrave.Waves
 
         private void Update()
         {
-            if (!Game.IsRunning) return;
+            if (!Game.IsRunning || Game.Manager.WaitingForBoard) return;
             float dt = Time.deltaTime;
 
             if (Net.NetSession.IsReplica)

@@ -17,9 +17,12 @@ namespace Grimgrave.EditorTools
     {
         private const string PipelineAssetPath = "Assets/Settings/Mobile_RPAsset.asset";
 
-        /// <summary>Quest support plus the Quest 2 (Touch) and Quest 3 (Touch Plus) controller profiles.</summary>
+        /// <summary>
+        /// Quest support, the Quest 2 (Touch) and Quest 3 (Touch Plus) controller profiles, and bare hands
+        /// (fingertip presses when the Commander plays with physical pieces).
+        /// </summary>
         private static readonly string[] RequiredFeatures =
-            { "MetaQuestFeature", "OculusTouchControllerProfile", "MetaQuestTouchPlusControllerProfile" };
+            { "MetaQuestFeature", "OculusTouchControllerProfile", "MetaQuestTouchPlusControllerProfile", "HandInteractionProfile" };
 
         public static void Apply()
         {
@@ -43,6 +46,9 @@ namespace Grimgrave.EditorTools
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;
         }
+
+        /// <summary>Makes sure every OpenXR feature the game needs is on; run before each build.</summary>
+        public static void EnableRequiredFeatures() => ConfigureOpenXR();
 
         private static void ConfigureOpenXR()
         {

@@ -24,6 +24,7 @@ namespace Grimgrave.Commander
         private readonly List<(UIButton button, int cost)> costButtons = new List<(UIButton, int)>();
         private float refreshTimer;
         private string builtFor;
+        private bool onPlatform;
 
         public TowerSite Site => site;
         public System.Action Closed;
@@ -37,10 +38,15 @@ namespace Grimgrave.Commander
             return menu;
         }
 
-        public void Show(TowerSite target, Vector3 anchor)
+        /// <summary>
+        /// Opens the orders for a building. With physical pieces the piece sits on the upgrade platform while
+        /// its building is "held", so the menu stays open for it instead of closing as it would for a carry.
+        /// </summary>
+        public void Show(TowerSite target, Vector3 anchor, bool fromPlatform = false)
         {
             if (site != null) site.Changed -= HandleChanged;
             site = target;
+            onPlatform = fromPlatform;
             site.Changed += HandleChanged;
             gameObject.SetActive(true);
 
@@ -63,7 +69,7 @@ namespace Grimgrave.Commander
 
         private void HandleChanged(TowerSite changed)
         {
-            if (changed.IsHeld) Hide();
+            if (changed.IsHeld && !onPlatform) Hide();
             else Rebuild();
         }
 
@@ -121,7 +127,7 @@ namespace Grimgrave.Commander
                 var button = UIFactory.Button(content, $"{tower.displayName}\n<size=70%><color=#F2C060>{tower.cost} gold</color></size>",
                     new Vector2(Width * 0.47f, 0.062f), new Vector3(x, y, 0), () =>
                     {
-                        if (site.TryOrder(tower)) Hide();
+                        if (site.TryOrder(tower) && !onPlatform) Hide();
                     });
                 button.Label.fontSize = 0.022f * UIFactory.TextScale;
                 costButtons.Add((button, tower.cost));
@@ -135,7 +141,7 @@ namespace Grimgrave.Commander
             int cost = Game.Balance.upgradeCost;
             AddUpgradeButton(UpgradePath.A, new Vector3(0, 0.03f, 0), cost);
             AddUpgradeButton(UpgradePath.B, new Vector3(0, -0.07f, 0), cost);
-            UIFactory.Text(content, "Squeeze grip on the piece to move it", 0.017f, Palette.UITextDim, new Vector3(0, -0.145f, 0), Width - 0.06f);
+            UIFactory.Text(content, MoveHint, 0.017f, Palette.UITextDim, new Vector3(0, -0.145f, 0), Width - 0.06f);
             return height;
         }
 
@@ -162,9 +168,11 @@ namespace Grimgrave.Commander
             const float height = 0.2f;
             string description = site.Upgrade != UpgradePath.None ? site.Definition.GetUpgrade(site.Upgrade).description : site.Definition.description;
             UIFactory.Text(content, description, 0.019f, Palette.UIText, new Vector3(0, -0.01f, 0), Width - 0.06f);
-            UIFactory.Text(content, "Squeeze grip on the piece to move it", 0.017f, Palette.UITextDim, new Vector3(0, -0.07f, 0), Width - 0.06f);
+            UIFactory.Text(content, MoveHint, 0.017f, Palette.UITextDim, new Vector3(0, -0.07f, 0), Width - 0.06f);
             return height;
         }
+
+        private string MoveHint => onPlatform ? "Set the piece back on the board" : "Squeeze grip on the piece to move it";
 
         private void Update()
         {

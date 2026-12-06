@@ -20,6 +20,11 @@ namespace Grimgrave.Core
         public float ElapsedTime { get; private set; }
         public int Kills { get; private set; }
         public bool IsPaused { get; private set; }
+        /// <summary>
+        /// Physical pieces: the match has loaded but waits for the Commander to stand all ten pieces on the real
+        /// board. Waves, gold and the clock don't run; the Trooper can already walk around.
+        /// </summary>
+        public bool WaitingForBoard { get; private set; }
 
         private int killScore;
 
@@ -32,7 +37,7 @@ namespace Grimgrave.Core
 
         private void Update()
         {
-            if (Phase == GamePhase.Running && !Net.NetSession.IsReplica)
+            if (Phase == GamePhase.Running && !WaitingForBoard && !Net.NetSession.IsReplica)
                 ElapsedTime += Time.deltaTime;
         }
 
@@ -50,6 +55,8 @@ namespace Grimgrave.Core
             SetPaused(false);
             GameOver?.Invoke();
         }
+
+        public void SetWaitingForBoard(bool waiting) => WaitingForBoard = waiting;
 
         /// <summary>Single-player only: freezes the simulation while a menu is open.</summary>
         public void SetPaused(bool paused)

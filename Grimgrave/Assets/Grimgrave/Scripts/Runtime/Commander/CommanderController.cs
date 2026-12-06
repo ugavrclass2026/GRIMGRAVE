@@ -1,5 +1,6 @@
 using Grimgrave.Audio;
 using Grimgrave.Core;
+using Grimgrave.Towers;
 using Grimgrave.UI;
 using Grimgrave.Visuals;
 using Grimgrave.World;
@@ -20,6 +21,9 @@ namespace Grimgrave.Commander
         private const float NudgeSpeed = 0.04f;     // m/s, fine-tuning the board alignment
         private const float TurnSpeed = 6f;         // degrees/s
         private const float HeightSpeed = 0.03f;    // m/s
+        /// <summary>Hands-only alignment: hold a fingertip this still (metres) for this long (seconds) to mark a point.</summary>
+        private const float DwellRadius = 0.008f;
+        private const float DwellTime = 1.2f;
 
         private XRRig rig;
         private WarTable table;
@@ -33,6 +37,9 @@ namespace Grimgrave.Commander
         private bool calibrating;
         private bool recentered;
         private PhysicalBoard board;
+        private FingerInput fingers;
+        private UIButton ledgerSettings;
+        private bool setupStarted;
 
         private enum AlignStep { None, NearLeft, NearRight, FineTune }
         private AlignStep alignStep;
@@ -40,6 +47,10 @@ namespace Grimgrave.Commander
         private Pose poseBeforeAlign;
         private float heightBeforeAlign;
         private float promptHideTime;
+        private bool alignByFinger;
+        private Vector3 dwellPoint;
+        private float dwellStart;
+        private HandRig dwellHand;
 
         private HandRig carryingHand;
         private MapSitePiece carried;
@@ -73,6 +84,8 @@ namespace Grimgrave.Commander
 
             towerMenu = TowerMenu.Create(rig.Head);
             towerMenu.Closed += () => SetSelected(null);
+            board.PlatformSiteChanged += HandlePlatformSite;
+            fingers = FingerInput.Create(rig, map, board);
 
             int pointerMask = Layers.PointerMask;
             leftPointer = UIPointer.Attach(rig.Left, pointerMask);
@@ -93,6 +106,15 @@ namespace Grimgrave.Commander
                 AlignBoard = BeginAlignment
             });
 
+            // Physical pieces are played without controllers, so the settings also open from the left ledger.
+            ledgerSettings = table.AddLedgerButton("Settings", () =>
+            {
+                if (!Game.IsRunning || alignStep != AlignStep.None || calibrating) return;
+                settings.Toggle();
+            });
+            GameSettings.Changed += HandleSettingsChanged;
+            HandleSettingsChanged();
+
             prompt = UIFactory.Text(rig.Head, "", 0.035f, Palette.UIAccent, new Vector3(0, -0.15f, 0.8f), 0.9f, TextAlignmentOptions.Center, 0);
             prompt.gameObject.SetActive(false);
 
@@ -112,6 +134,12 @@ namespace Grimgrave.Commander
                 recentered = true;
                 if (board.Active && GameSettings.BoardPose.HasValue) ApplyBoardPose(GameSettings.BoardPose.Value);
                 else table.Recenter(rig.Head, rig.transform.position);
+            }
+            if (!setupStarted && Game.IsRunning)
+            {
+                // Physical pieces: nothing happens until all ten pieces stand on the board.
+                setupStarted = true;
+                board.BeginSetupIfActive();
             }
 
             if (promptHideTime > 0f && Time.unscaledTime > promptHideTime && alignStep == AlignStep.None && !calibrating)
@@ -162,6 +190,26 @@ namespace Grimgrave.Commander
             if (selected != null) selected.IsSelected = false;
             selected = piece;
             if (selected != null) selected.IsSelected = true;
+        }
+
+        /// <summary>A piece set on the upgrade platform opens its building's orders; lifting it off closes them.</summary>
+        private void HandlePlatformSite(TowerSite site)
+        {
+            if (site == null)
+            {
+                if (towerMenu.Site != null) towerMenu.Hide();
+                return;
+            }
+            if (settings.IsOpen) settings.Close();
+            SetSelected(map.PieceFor(site));
+            towerMenu.Show(site, map.FieldToWorld(PhysicalBoard.PlatformCenter), fromPlatform: true);
+            SoundPlayer.PlayAt(SoundId.PiecePickup, map.FieldToWorld(PhysicalBoard.PlatformCenter), 0.4f, 1.3f);
+        }
+
+        private void HandleSettingsChanged()
+        {
+            ledgerSettings.gameObject.SetActive(board.Active);
+            MenuPlacement.WithinReach = board.Active;
         }
 
         // ---- Carrying towers --------------------------------------------------------------------
@@ -284,12 +332,21 @@ namespace Grimgrave.Commander
             heightBeforeAlign = GameSettings.TableHeight;
             alignStep = AlignStep.NearLeft;
             board.ShowDetections = true;
-            ShowPrompt("Touch the centre of the NEAR-LEFT marker\nwith a controller's tip and pull the trigger", 0f);
+            alignByFinger = fingers.AnyHandTracked;
+            dwellHand = null;
+            ShowPrompt(alignByFinger
+                ? "Hold a fingertip still on the centre\nof the NEAR-LEFT marker"
+                : "Touch the centre of the NEAR-LEFT marker\nwith a controller's tip and pull the trigger", 0f);
             Game.Manager.SetPaused(true);
         }
 
         private void UpdateAlignment()
         {
+            if (alignByFinger)
+            {
+                UpdateFingerAlignment();
+                return;
+            }
             HandRig trigger = rig.Left.Input.TriggerDown ? rig.Left : rig.Right.Input.TriggerDown ? rig.Right : null;
             bool cancel = rig.Left.Input.GripDown || rig.Right.Input.GripDown;
 
@@ -337,6 +394,43 @@ namespace Grimgrave.Commander
                     EndAlignment("Map lined up with the board.");
                     return;
             }
+        }
+
+        /// <summary>
+        /// Without controllers: a fingertip held still for a moment marks each marker. There are no sticks to
+        /// fine-tune with, so the map is saved as soon as both points are in (run it again to redo it).
+        /// </summary>
+        private void UpdateFingerAlignment()
+        {
+            HandRig hand = null;
+            foreach (var candidate in new[] { rig.Right, rig.Left })
+                if (candidate.IsHandTracked && candidate.Fingertip != null) { hand = candidate; break; }
+            if (hand == null) return;
+
+            Vector3 tip = hand.Fingertip.position;
+            if (hand != dwellHand || Vector3.Distance(tip, dwellPoint) > DwellRadius)
+            {
+                dwellHand = hand;
+                dwellPoint = tip;
+                dwellStart = Time.unscaledTime;
+                return;
+            }
+            if (Time.unscaledTime - dwellStart < DwellTime) return;
+
+            Vector3 point = dwellPoint;
+            dwellHand = null; // the next point needs a fresh dwell
+            UIPointer.PlayClick();
+            if (alignStep == AlignStep.NearLeft)
+            {
+                alignLeft = point;
+                alignStep = AlignStep.NearRight;
+                ShowPrompt("Now hold it on the centre\nof the NEAR-RIGHT marker", 0f);
+                return;
+            }
+            if (Vector3.Distance(point, alignLeft) < 0.05f) return; // still resting on the first marker
+            float measured = AlignTo(alignLeft, point);
+            SaveBoardPose();
+            EndAlignment($"Map lined up with the board.\nMarkers {measured * 100f:0.0} cm apart (tracker: {GameSettings.BoardSize.x:0.0} cm).");
         }
 
         /// <summary>
@@ -402,6 +496,8 @@ namespace Grimgrave.Commander
         private void OnDestroy()
         {
             SoundPlayer.FieldToMap = null;
+            GameSettings.Changed -= HandleSettingsChanged;
+            MenuPlacement.WithinReach = false;
         }
     }
 }

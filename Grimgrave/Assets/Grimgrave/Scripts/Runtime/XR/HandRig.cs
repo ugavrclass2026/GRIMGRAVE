@@ -21,6 +21,10 @@ namespace Grimgrave.XR
         public HandInput Input { get; } = new HandInput();
         public Transform Grip => transform;
         public Transform Aim { get; private set; }
+        /// <summary>The index fingertip, valid while <see cref="IsHandTracked"/> (controllers put down).</summary>
+        public Transform Fingertip { get; set; }
+        /// <summary>The bare hand is tracked (the player put the controller down).</summary>
+        public bool IsHandTracked { get; set; }
         public GameObject Model { get; private set; }
         /// <summary>World-space velocity, unaffected by teleporting or snap turning.</summary>
         public Vector3 Velocity { get; private set; }

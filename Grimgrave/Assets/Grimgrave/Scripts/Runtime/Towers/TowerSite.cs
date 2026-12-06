@@ -131,7 +131,7 @@ namespace Grimgrave.Towers
         /// <summary>Advances construction or an upgrade while the trooper stands nearby.</summary>
         public void AddWork(float seconds)
         {
-            if (State == SiteState.Ordered)
+            if (State == SiteState.Ordered && !IsHeld)
             {
                 Progress += seconds / PendingDefinition.buildTime;
                 if (Progress >= 1f) CompleteConstruction();
@@ -207,10 +207,13 @@ namespace Grimgrave.Towers
 
         public bool CanMove => IsBuilt && !IsHeld;
 
-        /// <summary>The commander lifted the piece: the tower switches off entirely.</summary>
+        /// <summary>
+        /// The commander lifted the piece: the tower switches off entirely. Physical pieces also use this for any
+        /// site (ruins included) whose real piece stands somewhere it can't go.
+        /// </summary>
         public void BeginMove()
         {
-            if (!CanMove) return;
+            if (IsHeld) return;
             SendCommand(Net.NetCommands.BeginMove(Index));
             IsHeld = true;
             obstacle.enabled = false;
@@ -245,6 +248,16 @@ namespace Grimgrave.Towers
                 }
             }
             if (IsActive) Behaviour.Tick(Time.deltaTime);
+        }
+
+        /// <summary>Physical pieces: moves the ruin to where its real piece was stood during setup.</summary>
+        public void PlaceRuin(Vector3 position)
+        {
+            position = World.FieldLayout.Flatten(position);
+            Vector3 facing = -position;
+            transform.SetPositionAndRotation(position, facing.sqrMagnitude > 0.01f ? Quaternion.LookRotation(facing) : Quaternion.identity);
+            RefreshObstacle();
+            RaiseChanged();
         }
 
         // ---- Online -----------------------------------------------------------------------------
