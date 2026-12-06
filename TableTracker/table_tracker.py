@@ -44,7 +44,7 @@ PLATFORM_RADIUS = 6.0
 MARKER_NAMES = {0: "far-left", 1: "far-right", 2: "near-right", 3: "near-left"}
 
 DEFAULTS = {
-    "camera": 0,
+    "camera": None,           # None: use a USB webcam if one is plugged in, else the built-in camera
     "board_width_cm": 60.0,   # centre of a left marker to centre of a right marker
     "board_depth_cm": 45.0,   # centre of a near marker to centre of a far marker
     "piece_height_cm": 5.08,  # 2 inches
@@ -492,9 +492,21 @@ def main():
         print("Wrote", path)
         return
 
-    cap = open_camera(config["camera"])
-    if not cap.isOpened():
-        sys.exit(f"Could not open camera {config['camera']}. Try --camera 1 (or 2).")
+    if config["camera"] is None:
+        # Index 0 is usually the laptop's own camera, so look for a USB webcam first.
+        for index in (1, 2, 0):
+            cap = open_camera(index)
+            if cap.isOpened() and cap.read()[0]:
+                print(f"Using camera {index}" + (" (built-in?)" if index == 0 else " (USB webcam?)") +
+                      ". Wrong one? Run with --camera N to pick another.")
+                break
+            cap.release()
+        else:
+            sys.exit("No camera found. Plug in the webcam, or try --camera 0, 1 or 2.")
+    else:
+        cap = open_camera(config["camera"])
+        if not cap.isOpened():
+            sys.exit(f"Could not open camera {config['camera']}. Try --camera 1 (or 2).")
 
     show_mask = False
     tuning = False
