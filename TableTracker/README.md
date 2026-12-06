@@ -87,16 +87,20 @@ buttons.
 
 ### A match
 
-1. **Setup.** The match waits (no waves, no gold) until the map is lined up with the board and all 10
-   pieces stand on the map, spread apart, clear of the chapel in the middle, and stay still for a moment.
-   This also happens if you switch **Physical pieces** on partway through a match. The ruins then appear exactly where
-   the pieces are, and the countdown to the first wave starts.
-2. **Moving.** Any piece can be picked up and moved, ruins included. Set it down somewhere valid and after
+1. **Setup.** Every match opens on a "Before the first wave" screen for both players: no waves, no gold
+   and no clock yet. The Commander's screen (to the left of the table) lists what's left: table camera
+   connected, map lined up, and all 10 pieces standing on the map, spread apart, clear of the chapel in
+   the middle and still for a moment. The ruins then appear exactly where the pieces are. Physical pieces
+   can be switched on from the screen's **Settings** button.
+2. **Start.** Once the Commander's board is ready, **Start the game** lights up on both screens. Either
+   player can press it, and the first wave's countdown begins for both. (Switching physical pieces on
+   after the start skips setup: put each piece on its building instead.)
+3. **Moving.** Any piece can be picked up and moved, ruins included. Set it down somewhere valid and after
    about half a second its building moves there (a built tower powers up again, like carrying it in VR).
    Set it down somewhere invalid (outside the field, too close to the chapel or another building, on top
    of enemies) and the building turns red and stops working where the piece stands, until you move it back
    to a valid spot.
-3. **Building and upgrading.** Set a piece on the upgrade platform to your right. A menu opens above it:
+4. **Building and upgrading.** Set a piece on the upgrade platform to your right. A menu opens above it:
    choose a tower for a ruin, or an upgrade for a built tower. Then set the piece back on the map; the
    Trooper builds it there. Lifting a piece off the platform closes the menu.
 

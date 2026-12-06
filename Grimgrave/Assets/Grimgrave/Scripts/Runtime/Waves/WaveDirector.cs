@@ -38,7 +38,7 @@ namespace Grimgrave.Waves
             Announce(1, Game.Balance.firstWaveDelay);
         }
 
-        /// <summary>Starts the first wave's preparation time over (after the physical board was set up).</summary>
+        /// <summary>Starts the first wave's preparation time over (when the match is started).</summary>
         public void RestartPreparation()
         {
             if (WaveNumber <= 1 && !IsSpawning) countdown = Game.Balance.firstWaveDelay;
@@ -77,7 +77,7 @@ namespace Grimgrave.Waves
 
         private void Update()
         {
-            if (!Game.IsRunning || Game.Manager.WaitingForBoard) return;
+            if (!Game.IsRunning || !Game.Manager.HasStarted) return;
             float dt = Time.deltaTime;
 
             if (Net.NetSession.IsReplica)

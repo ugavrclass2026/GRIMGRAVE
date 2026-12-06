@@ -21,14 +21,19 @@ namespace Grimgrave.Core
         public int Kills { get; private set; }
         public bool IsPaused { get; private set; }
         /// <summary>
-        /// Physical pieces: the match has loaded but waits for the Commander to stand all ten pieces on the real
-        /// board. Waves, gold and the clock don't run; the Trooper can already walk around.
+        /// False while both players get ready (the Trooper finds their feet, the Commander sets up the board).
+        /// Waves, gold and the clock wait until either player presses Start.
         /// </summary>
-        public bool WaitingForBoard { get; private set; }
+        public bool HasStarted { get; private set; }
+        /// <summary>The Commander is ready to begin (with physical pieces: the board is set up). Host's view.</summary>
+        public bool CommanderReady { get; private set; }
+        /// <summary>What the Commander is doing before the start, for the Trooper's screen.</summary>
+        public string CommanderStatus { get; private set; } = "";
 
         private int killScore;
 
         public event Action GameOver;
+        public event Action Started;
         public event Action<bool> PauseChanged;
 
         public int WavesSurvived => Mathf.Max(0, Game.Waves.WaveNumber - 1);
@@ -37,7 +42,7 @@ namespace Grimgrave.Core
 
         private void Update()
         {
-            if (Phase == GamePhase.Running && !WaitingForBoard && !Net.NetSession.IsReplica)
+            if (Phase == GamePhase.Running && HasStarted && !Net.NetSession.IsReplica)
                 ElapsedTime += Time.deltaTime;
         }
 
@@ -56,7 +61,20 @@ namespace Grimgrave.Core
             GameOver?.Invoke();
         }
 
-        public void SetWaitingForBoard(bool waiting) => WaitingForBoard = waiting;
+        /// <summary>Begins the match: the first wave's countdown starts now. Runs where the simulation runs.</summary>
+        public void StartMatch()
+        {
+            if (HasStarted || Phase != GamePhase.Running) return;
+            HasStarted = true;
+            Game.Waves.RestartPreparation();
+            Started?.Invoke();
+        }
+
+        public void SetCommanderStatus(bool ready, string status)
+        {
+            CommanderReady = ready;
+            CommanderStatus = status ?? "";
+        }
 
         /// <summary>Single-player only: freezes the simulation while a menu is open.</summary>
         public void SetPaused(bool paused)
@@ -70,8 +88,13 @@ namespace Grimgrave.Core
         }
 
         /// <summary>Online Commander only: copies the host's match clock, score and outcome.</summary>
-        public void ApplyNetworkState(float elapsed, int kills, int score, bool gameOver)
+        public void ApplyNetworkState(float elapsed, int kills, int score, bool gameOver, bool started)
         {
+            if (started && !HasStarted)
+            {
+                HasStarted = true;
+                Started?.Invoke();
+            }
             ElapsedTime = elapsed;
             Kills = kills;
             killScore = score;

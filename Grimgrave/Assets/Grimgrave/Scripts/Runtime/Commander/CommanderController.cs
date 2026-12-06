@@ -1,5 +1,6 @@
 using Grimgrave.Audio;
 using Grimgrave.Core;
+using Grimgrave.Net;
 using Grimgrave.Towers;
 using Grimgrave.UI;
 using Grimgrave.Visuals;
@@ -39,6 +40,9 @@ namespace Grimgrave.Commander
         private PhysicalBoard board;
         private FingerInput fingers;
         private UIButton ledgerSettings;
+        private StartScreen startScreen;
+        private bool startScreenShown;
+        private float lobbyTimer;
 
         private enum AlignStep { None, NearLeft, NearRight, FineTune }
         private AlignStep alignStep;
@@ -135,6 +139,8 @@ namespace Grimgrave.Commander
                 else table.Recenter(rig.Head, rig.transform.position);
             }
 
+            UpdateStartScreen();
+
             if (promptHideTime > 0f && Time.unscaledTime > promptHideTime && alignStep == AlignStep.None && !calibrating)
             {
                 promptHideTime = 0f;
@@ -166,6 +172,60 @@ namespace Grimgrave.Commander
                 UpdateCarry(rig.Right, rightPointer);
             }
             map.ShowRange(selected != null ? selected.Site : null);
+        }
+
+        // ---- Before the first wave ---------------------------------------------------------------
+
+        private void UpdateStartScreen()
+        {
+            if (Game.Manager.HasStarted || !Game.IsRunning) return;
+
+            // Shown once the table has been placed, to the left so the map stays in view.
+            if (!startScreenShown && recentered)
+            {
+                startScreenShown = true;
+                startScreen = StartScreen.Create(rig, DescribeStart, () => board.BoardReady, StartMatch, OpenSettings, -0.34f);
+            }
+
+            // Online, the Trooper's machine runs the match: keep it told whether the Commander is ready.
+            lobbyTimer -= Time.unscaledDeltaTime;
+            if (NetSession.IsReplica && lobbyTimer <= 0f)
+            {
+                lobbyTimer = 0.5f;
+                NetSession.Send(NetCommands.Lobby(board.BoardReady, board.Active ? board.SetupStatus : "ready"));
+            }
+        }
+
+        private void StartMatch()
+        {
+            if (NetSession.IsReplica) NetSession.Send(NetCommands.Start());
+            else Game.Manager.StartMatch();
+        }
+
+        private void OpenSettings()
+        {
+            if (alignStep != AlignStep.None || calibrating) return;
+            CancelCarry();
+            settings.Open();
+        }
+
+        private string DescribeStart()
+        {
+            var text = new System.Text.StringBuilder();
+            text.AppendLine(StartScreen.Line(true, NetSession.InMatch ? "The Trooper is in the graveyard" : "The AI Trooper is standing by"));
+            if (board.Active)
+            {
+                bool aligned = GameSettings.BoardPose.HasValue;
+                text.AppendLine(StartScreen.Line(board.HasSignal, board.HasSignal ? "Table camera connected" : "Table camera: start the tracker on the laptop"));
+                text.AppendLine(StartScreen.Line(aligned, aligned ? "Map lined up with the board" : "Line the map up: Settings > Align map to board"));
+                text.AppendLine(StartScreen.Line(board.BoardReady, board.BoardReady ? "Ruins placed on your pieces" : board.SetupStatus));
+            }
+            else
+            {
+                text.AppendLine(StartScreen.Line(true, "Virtual pieces (turn on Physical pieces in Settings to use the real board)"));
+            }
+            text.Append($"\nEither player can press Start; the first wave comes {Game.Balance.firstWaveDelay:0} seconds later.");
+            return text.ToString();
         }
 
         // ---- Selection --------------------------------------------------------------------------

@@ -30,6 +30,7 @@ namespace Grimgrave.Net
             w.Write(manager.Kills);
             w.Write(manager.KillScore);
             w.Write(manager.Phase == GamePhase.GameOver);
+            w.Write(manager.HasStarted);
             w.Write(Game.Economy.ExactGold);
             w.Write(Game.Towers.Core.Health.Current);
 
@@ -112,6 +113,7 @@ namespace Grimgrave.Net
             int kills = r.ReadInt32();
             int killScore = r.ReadInt32();
             bool gameOver = r.ReadBoolean();
+            bool started = r.ReadBoolean();
             Game.Economy.SetFromNetwork(r.ReadSingle());
             Game.Towers.Core.Health.SetFromNetwork(Game.Balance.coreHealth, r.ReadSingle());
 
@@ -195,7 +197,7 @@ namespace Grimgrave.Net
             Game.Events.ApplyNetworkEvents(eventStates);
 
             // Last, so the game-over screen shows the final numbers.
-            Game.Manager.ApplyNetworkState(elapsed, kills, killScore, gameOver);
+            Game.Manager.ApplyNetworkState(elapsed, kills, killScore, gameOver, started);
         }
 
         // ---- Helpers ------------------------------------------------------------------------------

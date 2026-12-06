@@ -91,6 +91,8 @@ namespace Grimgrave.Commander
 
         /// <summary>Waiting for the ten pieces before the match starts.</summary>
         public bool InSetup { get; private set; }
+        /// <summary>Nothing left to set up before the start: physical pieces are off, or the ruins are placed.</summary>
+        public bool BoardReady => !Active || setupDone;
         /// <summary>The site whose piece stands on the upgrade platform, or null.</summary>
         public TowerSite PlatformSite { get; private set; }
         /// <summary>Raised when a piece arrives on or leaves the upgrade platform (null when it's empty).</summary>
@@ -158,24 +160,15 @@ namespace Grimgrave.Commander
         // ---- Setup ------------------------------------------------------------------------------
 
         /// <summary>
-        /// Holds the match (no waves, no gold) until the board is set up. Runs once per match, as soon as the
-        /// match is running with physical pieces on, whether they were on from the start or switched on later.
+        /// Before the start, with physical pieces on: wait for all ten pieces, then stand the ruins on them.
+        /// Switched on after the start, the pieces simply go on the buildings where they already are.
         /// </summary>
         public void BeginSetupIfActive()
         {
-            if (!Active || InSetup || setupDone || !Game.IsRunning) return;
+            if (!Active || InSetup || setupDone || !Game.IsRunning || Game.Manager.HasStarted) return;
             InSetup = true;
             setupStillSince = Time.unscaledTime;
             foreach (var piece in map.SitePieces) piece.gameObject.SetActive(false);
-            if (NetSession.IsReplica)
-            {
-                NetSession.Send(NetCommands.Board(null));
-                Game.Manager.SetWaitingForBoard(true);
-            }
-            else
-            {
-                NetCommands.ApplyBoard(null);
-            }
         }
 
         private void UpdateSetup()
@@ -476,9 +469,12 @@ namespace Grimgrave.Commander
             }
         }
 
+        /// <summary>One line on the board's state before the start, for the start screens.</summary>
+        public string SetupStatus => !Active ? "Physical pieces off" : setupDone ? "Board set up" : DescribeSetup().Replace("\n", " ");
+
         private string DescribeSetup()
         {
-            if (!HasSignal) return "Waves are held until the board is set up.\nWaiting for the table camera...";
+            if (!HasSignal) return "Waiting for the table camera...";
             int count = setupPieces.Count;
             if (count < PieceCount) return $"Stand all {PieceCount} pieces on the board\n{count} / {PieceCount}";
             if (count > PieceCount) return $"Only {PieceCount} pieces on the board, please\n{count} / {PieceCount}";

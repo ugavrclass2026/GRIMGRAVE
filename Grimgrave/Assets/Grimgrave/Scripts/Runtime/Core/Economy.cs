@@ -29,7 +29,7 @@ namespace Grimgrave.Core
 
         private void Update()
         {
-            if (!Game.IsRunning || Game.Manager.WaitingForBoard || Net.NetSession.IsReplica) return;
+            if (!Game.IsRunning || !Game.Manager.HasStarted || Net.NetSession.IsReplica) return;
             int before = Gold;
             gold += IncomePerSecond * Time.deltaTime;
             if (Gold != before) GoldChanged?.Invoke(Gold);

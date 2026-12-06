@@ -20,6 +20,8 @@ namespace Grimgrave.Net
         private const byte EndMove_ = 6;
         private const byte Ping_ = 7;
         private const byte Board_ = 8;
+        private const byte Start_ = 9;
+        private const byte Lobby_ = 10;
 
         public static byte[] Order(int site, TowerType type) => new[] { NetSession.MsgCommand, Order_, (byte)site, (byte)type };
         public static byte[] CancelOrder(int site) => new[] { NetSession.MsgCommand, CancelOrder_, (byte)site };
@@ -29,10 +31,22 @@ namespace Grimgrave.Net
         public static byte[] EndMove(int site, Vector3 position) => WithPosition(EndMove_, site, position);
         public static byte[] Ping(Vector3 position) => WithPosition(Ping_, 0, position);
 
-        /// <summary>
-        /// Physical pieces setup. With no positions: hold the match until the Commander's board is set up.
-        /// With ten: stand the ruins there and start.
-        /// </summary>
+        /// <summary>The Commander pressed Start: begin the match for both players.</summary>
+        public static byte[] Start() => new[] { NetSession.MsgCommand, Start_, (byte)0 };
+
+        /// <summary>Before the start: whether the Commander is ready, and a line for the Trooper's screen.</summary>
+        public static byte[] Lobby(bool ready, string status)
+        {
+            using var stream = new MemoryStream();
+            using var writer = new BinaryWriter(stream);
+            writer.Write(NetSession.MsgCommand);
+            writer.Write(Lobby_);
+            writer.Write((byte)(ready ? 1 : 0));
+            writer.Write(status ?? "");
+            return stream.ToArray();
+        }
+
+        /// <summary>Physical pieces setup: the ten ruins stand where the Commander's pieces are.</summary>
         public static byte[] Board(IReadOnlyList<Vector3> ruins)
         {
             using var stream = new MemoryStream();
@@ -49,17 +63,10 @@ namespace Grimgrave.Net
             return stream.ToArray();
         }
 
-        /// <summary>Applies a board setup step, on whichever machine runs the simulation.</summary>
+        /// <summary>Stands the ruins where the pieces are, on whichever machine runs the simulation.</summary>
         public static void ApplyBoard(IReadOnlyList<Vector3> ruins)
         {
-            if (ruins == null || ruins.Count == 0)
-            {
-                Game.Manager.SetWaitingForBoard(true);
-                return;
-            }
-            Game.Towers.PlaceRuins(ruins);
-            Game.Manager.SetWaitingForBoard(false);
-            Game.Waves.RestartPreparation();
+            if (ruins != null && ruins.Count > 0) Game.Towers.PlaceRuins(ruins);
         }
 
         private static byte[] WithPosition(byte command, int site, Vector3 position)
@@ -115,6 +122,13 @@ namespace Grimgrave.Net
                     var ruins = new List<Vector3>();
                     for (int i = 0; i < index; i++) ruins.Add(new Vector3(reader.ReadSingle(), 0f, reader.ReadSingle()));
                     ApplyBoard(ruins);
+                    break;
+                case Start_:
+                    Game.Manager.StartMatch();
+                    break;
+                case Lobby_:
+                    // index holds the ready flag here
+                    Game.Manager.SetCommanderStatus(index != 0, reader.ReadString());
                     break;
             }
         }

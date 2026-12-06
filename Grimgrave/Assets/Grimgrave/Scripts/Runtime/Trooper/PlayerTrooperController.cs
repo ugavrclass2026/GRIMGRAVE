@@ -30,6 +30,8 @@ namespace Grimgrave.Trooper
         private ScreenOverlay overlay;
         private WristHud hud;
         private SettingsMenu settings;
+        private StartScreen startScreen;
+        private bool startScreenShown;
         private GameOverMenu gameOver;
         private UIPointer leftPointer;
         private UIPointer rightPointer;
@@ -78,7 +80,7 @@ namespace Grimgrave.Trooper
             settings = SettingsMenu.Create(rig, new SettingsMenu.Options { InGame = true, Role = PlayerRole.Trooper });
             settings.OpenChanged += open =>
             {
-                SetPointersActive(open);
+                SetPointersActive(open || startScreen != null);
                 if (open) SuspendActions();
             };
 
@@ -128,6 +130,7 @@ namespace Grimgrave.Trooper
         private void Update()
         {
             if (Game.Manager == null) return;
+            UpdateStartScreen();
 
             if (OffHand.Input.MenuDown || WeaponHand.Input.MenuDown)
             {
@@ -266,6 +269,45 @@ namespace Grimgrave.Trooper
         {
             weapon?.Suspend();
             teleport.Cancel();
+        }
+
+        // ---- Before the first wave ---------------------------------------------------------------
+
+        /// <summary>
+        /// Shows the start screen once the headset has settled (so it lands in front of the player), and keeps
+        /// the pointers on while it's up.
+        /// </summary>
+        private void UpdateStartScreen()
+        {
+            if (!startScreenShown && !Game.Manager.HasStarted && Game.IsRunning && Time.timeSinceLevelLoad > 0.7f)
+            {
+                startScreenShown = true;
+                startScreen = StartScreen.Create(rig, DescribeStart, CanStart, Game.Manager.StartMatch, settings.Open);
+                SetPointersActive(true);
+            }
+            else if (startScreenShown && startScreen == null && leftPointer.enabled && !settings.IsOpen)
+            {
+                SetPointersActive(false); // the match has started
+            }
+        }
+
+        private static bool CanStart() => !Net.NetSession.InMatch || Game.Manager.CommanderReady;
+
+        private static string DescribeStart()
+        {
+            var manager = Game.Manager;
+            string text;
+            if (!Net.NetSession.InMatch)
+            {
+                text = StartScreen.Line(true, "The AI Commander is at the war table");
+            }
+            else
+            {
+                string status = string.IsNullOrEmpty(manager.CommanderStatus) ? "getting ready" : manager.CommanderStatus;
+                text = StartScreen.Line(true, "The Commander is at the war table") + "\n" +
+                       StartScreen.Line(manager.CommanderReady, manager.CommanderReady ? "The Commander is ready" : "Commander: " + status);
+            }
+            return text + $"\n\nTake a look around and grab a weapon. Either player can press Start; the first wave comes {Game.Balance.firstWaveDelay:0} seconds later.";
         }
 
         private void SetPointersActive(bool active)
