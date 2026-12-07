@@ -35,8 +35,13 @@ namespace Grimgrave.Commander
         public const float PlatformRadius = 6f;
         public const int PieceCount = 10;
 
-        /// <summary>How far a piece may travel between two camera updates and still count as the same piece.</summary>
+        /// <summary>How far a moving piece may travel between two camera updates and still count as the same piece.</summary>
         private const float TrackRadius = 3f;
+        /// <summary>
+        /// A piece that has been standing still only keeps a detection this close (board cm). Wider, and a
+        /// piece carried past it while it's hidden under a hand could be taken for it, swapping two towers.
+        /// </summary>
+        private const float StillTrackRadius = 1.5f;
         /// <summary>A piece further than this from its building has been moved.</summary>
         private const float MoveThreshold = 2f;
         /// <summary>A piece wobbling less than this is standing still.</summary>
@@ -311,21 +316,42 @@ namespace Grimgrave.Commander
             usedTracks.Clear();
             usedDetections.Clear();
 
-            // 1. Pieces seen last time that are still (nearly) where they were.
+            float now = Time.unscaledTime;
+
+            // 1. Pieces seen last time that are still (nearly) where they were. One that has been standing
+            //    still must be found right where it stands; a moving one may have travelled a little further.
             pairs.Clear();
             for (int t = 0; t < tracks.Length; t++)
             {
-                if (!tracks[t].HasPiece || !tracks[t].Visible) continue;
+                var track = tracks[t];
+                if (!track.HasPiece || !track.Visible) continue;
+                bool still = now - track.SettleStart >= SettleTime;
+                float radius = still ? StillTrackRadius : TrackRadius;
                 for (int d = 0; d < detections.Count; d++)
                 {
-                    float distance = Flat(tracks[t].Piece, detections[d]);
-                    if (distance < TrackRadius) pairs.Add((distance, t, d));
+                    float distance = Flat(track.Piece, detections[d]);
+                    if (distance < radius) pairs.Add((distance, t, d));
                 }
             }
             AssignClosest();
 
-            // 2. Pieces that reappeared (set down after being lifted, or uncovered): each goes to the building
-            //    whose piece went missing closest to it. A piece never seen yet is expected at its building.
+            // 2. Pieces uncovered (a hand moved away, or lifted and put straight back): a missing piece seen
+            //    again right where it was is the same piece, before anything else can claim that spot.
+            pairs.Clear();
+            for (int t = 0; t < tracks.Length; t++)
+            {
+                if (usedTracks.Contains(t) || !tracks[t].HasPiece) continue;
+                for (int d = 0; d < detections.Count; d++)
+                {
+                    if (usedDetections.Contains(d)) continue;
+                    float distance = Flat(tracks[t].Piece, detections[d]);
+                    if (distance < StillTrackRadius) pairs.Add((distance, t, d));
+                }
+            }
+            AssignClosest();
+
+            // 3. Pieces set down somewhere new after being lifted: each goes to the building whose piece went
+            //    missing closest to it. A piece never seen yet is expected at its building.
             pairs.Clear();
             for (int t = 0; t < tracks.Length; t++)
             {

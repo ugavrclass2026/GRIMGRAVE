@@ -34,6 +34,8 @@ namespace Grimgrave.Commander
 
         private XRRig rig;
         private WarTable table;
+        /// <summary>How far above the table top a menu's bottom edge must stay (metres).</summary>
+        private const float MenuClearance = 0.06f;
         private MapView map;
         private TowerMenu towerMenu;
         private SettingsMenu settings;
@@ -93,6 +95,8 @@ namespace Grimgrave.Commander
             table.Initialize();
             table.Recenter(rig.Head, rig.transform.position);
             map = table.Map;
+            // Menus open low and close (within reach); keep them clear of the (real) table so they stay tappable.
+            MenuPlacement.MinimumBottom = () => table != null ? table.Top.position.y + MenuClearance : float.NegativeInfinity;
             SoundPlayer.FieldToMap = map.FieldToWorld;
             board = PhysicalBoard.Create(table);
 
@@ -643,6 +647,7 @@ namespace Grimgrave.Commander
                 Game.Manager.GameOver -= HandleGameOver;
             }
             MenuPlacement.WithinReach = false;
+            MenuPlacement.MinimumBottom = null;
         }
     }
 }
