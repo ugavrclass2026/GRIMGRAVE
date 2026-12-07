@@ -38,6 +38,19 @@ namespace Grimgrave.Commander
         private readonly Dictionary<PingSystem.Ping, Transform> pingMarkers = new Dictionary<PingSystem.Ping, Transform>();
         private readonly List<GameObject> wallPieces = new List<GameObject>();
         private Transform rangeRing;
+        private Transform rangeDisc;
+        private MeshRenderer rangeRingRenderer;
+        private MeshRenderer rangeDiscRenderer;
+        private bool rangeValid = true;
+
+        // Hits: an enemy marker flashes and swells when it takes damage, and towers' shots streak across the map.
+        private const float HitFlashTime = 0.22f;
+        private const float TracerTime = 0.16f;
+        private readonly Dictionary<Enemy, float> lastHit = new Dictionary<Enemy, float>();
+        private readonly Dictionary<Enemy, GameObject> hitSparks = new Dictionary<Enemy, GameObject>();
+        private readonly Dictionary<TowerSite, TowerBehaviour> shotSources = new Dictionary<TowerSite, TowerBehaviour>();
+        private readonly Dictionary<TowerSite, System.Action<Vector3>> shotHandlers = new Dictionary<TowerSite, System.Action<Vector3>>();
+        private readonly List<(LineRenderer line, float until)> tracers = new List<(LineRenderer, float)>();
 
         public Transform Content => content;
         public MapSurface Surface => surface;
@@ -94,8 +107,15 @@ namespace Grimgrave.Commander
             trooperMarker.localScale = Vector3.one * 1.3f;
             trooperRing = VisualFactory.CreateMesh("Trooper Ring", ModelLibrary.UnitRing(), content, VisualFactory.Additive(Palette.Holy), Layers.Commander).transform;
 
-            rangeRing = VisualFactory.CreateMesh("Range", ModelLibrary.UnitRing(), content, VisualFactory.Additive(new Color(1f, 0.85f, 0.5f, 0.6f)), Layers.Commander).transform;
+            var ring = VisualFactory.CreateMesh("Range", ModelLibrary.UnitRing(), content, null, Layers.Commander);
+            rangeRing = ring.transform;
+            rangeRingRenderer = ring.GetComponent<MeshRenderer>();
             rangeRing.gameObject.SetActive(false);
+            var disc = VisualFactory.CreateMesh("Range Fill", ModelLibrary.UnitDisc(), content, null, Layers.Commander);
+            rangeDisc = disc.transform;
+            rangeDiscRenderer = disc.GetComponent<MeshRenderer>();
+            rangeDisc.gameObject.SetActive(false);
+            TintRange(true);
 
             darknessNotice = UIFactory.Text(labels, "A moonstone idol clouds your sight.\nEnemies are hidden.", 0.02f, Palette.Moonstone,
                 Vector3.up * 0.12f, 0.5f, TextAlignmentOptions.Center, Layers.Commander);
@@ -166,6 +186,7 @@ namespace Grimgrave.Commander
 
             UpdateWaveLabels();
             UpdatePings();
+            UpdateHits();
         }
 
         // ---- Enemies ----------------------------------------------------------------------------
@@ -176,13 +197,102 @@ namespace Grimgrave.Commander
             marker.transform.localScale = Vector3.one * EnemyMarkerScale;
             marker.transform.localPosition = enemy.transform.position;
             enemyMarkers[enemy] = marker.transform;
+
+            // A bright burst over the marker while it is being hit (a child, so it follows and scales with it).
+            var spark = VisualFactory.CreateMesh("Hit", ModelLibrary.UnitSphere(), marker.transform,
+                VisualFactory.Additive(new Color(0.8f, 0.35f, 0.22f)), Layers.Commander);
+            spark.transform.localPosition = Vector3.up * (enemy.Definition.bodyHeight * 0.55f);
+            spark.SetActive(false);
+            hitSparks[enemy] = spark;
+            enemy.Damaged += HandleEnemyDamaged;
         }
 
         private void RemoveEnemy(Enemy enemy)
         {
+            enemy.Damaged -= HandleEnemyDamaged;
+            lastHit.Remove(enemy);
+            hitSparks.Remove(enemy);
             if (!enemyMarkers.TryGetValue(enemy, out var marker)) return;
             enemyMarkers.Remove(enemy);
             if (marker != null) Destroy(marker.gameObject);
+        }
+
+        private void HandleEnemyDamaged(Enemy enemy) => lastHit[enemy] = Time.time;
+
+        // ---- Hits and tower shots ---------------------------------------------------------------
+
+        private void UpdateHits()
+        {
+            float now = Time.time;
+            foreach (var pair in enemyMarkers)
+            {
+                if (!hitSparks.TryGetValue(pair.Key, out var spark) || spark == null) continue;
+                float since = lastHit.TryGetValue(pair.Key, out float at) ? now - at : float.MaxValue;
+                bool flashing = since < HitFlashTime;
+                if (spark.activeSelf != flashing) spark.SetActive(flashing);
+                float flash = flashing ? 1f - since / HitFlashTime : 0f;
+                pair.Value.localScale = Vector3.one * EnemyMarkerScale * (1f + 0.3f * flash);
+                if (flashing) spark.transform.localScale = Vector3.one * (0.5f + 0.4f * flash);
+            }
+
+            // Towers rebuild their behaviour when built, upgraded or moved: follow whichever one is current.
+            foreach (var site in Game.Towers.Sites)
+            {
+                var behaviour = site.IsBuilt ? site.Behaviour : null;
+                shotSources.TryGetValue(site, out var current);
+                if (behaviour == current) continue;
+                if (current != null && shotHandlers.TryGetValue(site, out var old)) current.Fired -= old;
+                shotSources[site] = behaviour;
+                if (behaviour == null) continue;
+                if (!shotHandlers.TryGetValue(site, out var handler))
+                {
+                    var owner = site;
+                    handler = target => AddTracer(owner, target);
+                    shotHandlers[site] = handler;
+                }
+                behaviour.Fired += handler;
+            }
+
+            for (int i = tracers.Count - 1; i >= 0; i--)
+            {
+                var (line, until) = tracers[i];
+                float left = until - now;
+                if (left > 0f)
+                {
+                    float alpha = Mathf.Clamp01(left / TracerTime);
+                    line.widthMultiplier = 0.0022f * alpha;
+                    continue;
+                }
+                line.gameObject.SetActive(false);
+                tracers.RemoveAt(i);
+                spareTracers.Push(line);
+            }
+        }
+
+        private readonly Stack<LineRenderer> spareTracers = new Stack<LineRenderer>();
+
+        /// <summary>A brief streak on the map from a tower's top to what it shot at.</summary>
+        private void AddTracer(TowerSite site, Vector3 target)
+        {
+            if (Game.Events.IsDarknessActive || FieldLayout.FlatDistance(site.Position, target) < 1.5f) return;
+            LineRenderer line = spareTracers.Count > 0 ? spareTracers.Pop() : NewTracer();
+            line.gameObject.SetActive(true);
+            line.SetPosition(0, FieldToWorld(site.Position + Vector3.up * 6f * MapSitePiece.PieceScale));
+            line.SetPosition(1, FieldToWorld(new Vector3(target.x, Mathf.Max(0.5f, target.y), target.z)));
+            line.widthMultiplier = 0.0022f;
+            tracers.Add((line, Time.time + TracerTime));
+        }
+
+        private LineRenderer NewTracer()
+        {
+            var go = VisualFactory.CreateEmpty("Shot", transform, Layers.Commander);
+            var line = go.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.positionCount = 2;
+            line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(1f, 1f));
+            line.sharedMaterial = VisualFactory.Additive(new Color(1f, 0.82f, 0.45f));
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return line;
         }
 
         // ---- Events -----------------------------------------------------------------------------
@@ -324,14 +434,42 @@ namespace Grimgrave.Commander
 
         // ---- Helpers ----------------------------------------------------------------------------
 
-        /// <summary>Shows a tower's reach while it is selected.</summary>
-        public void ShowRange(TowerSite site)
+        /// <summary>
+        /// Shows a tower's reach as a ring with a faint fill: while it is hovered, selected or carried. A carried
+        /// tower shows it where it would land, red where it can't be set down.
+        /// </summary>
+        public void ShowRange(TowerSite site, Vector3? at = null, bool valid = true)
         {
-            bool show = site != null && site.IsBuilt && site.Behaviour != null && site.Behaviour.Range > 0f;
-            rangeRing.gameObject.SetActive(show);
+            float range = RangeOf(site);
+            bool show = range > 0f;
+            if (rangeRing.gameObject.activeSelf != show)
+            {
+                rangeRing.gameObject.SetActive(show);
+                rangeDisc.gameObject.SetActive(show);
+            }
             if (!show) return;
-            rangeRing.localPosition = site.Position + Vector3.up * 0.15f;
-            rangeRing.localScale = Vector3.one * site.Behaviour.Range;
+            if (valid != rangeValid) TintRange(valid);
+            Vector3 center = FieldLayout.Flatten(at ?? site.Position);
+            rangeRing.localPosition = center + Vector3.up * 0.15f;
+            rangeRing.localScale = Vector3.one * range;
+            rangeDisc.localPosition = center + Vector3.up * 0.1f;
+            rangeDisc.localScale = Vector3.one * range;
+        }
+
+        private static float RangeOf(TowerSite site)
+        {
+            if (site == null) return 0f;
+            if (site.IsBuilt && site.Behaviour != null) return site.Behaviour.Range;
+            if (site.State == SiteState.Ordered && site.PendingDefinition != null) return site.PendingDefinition.range;
+            return 0f;
+        }
+
+        private void TintRange(bool valid)
+        {
+            rangeValid = valid;
+            Color color = valid ? new Color(1f, 0.85f, 0.5f) : Palette.Invalid;
+            rangeRingRenderer.sharedMaterial = VisualFactory.Additive(color * 0.75f);
+            rangeDiscRenderer.sharedMaterial = VisualFactory.Additive(color * 0.09f);
         }
 
         private void PlaceLabel(Transform label, Vector3 fieldPosition, float height)

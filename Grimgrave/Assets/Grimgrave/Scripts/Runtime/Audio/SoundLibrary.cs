@@ -68,7 +68,8 @@ namespace Grimgrave.Audio
         TombstoneRise,
         RatSqueak,
         GlassShatter,
-        IdolHum
+        IdolHum,
+        GigaStomp
     }
 
     /// <summary>
@@ -115,6 +116,9 @@ namespace Grimgrave.Audio
                 case SoundId.UIHover: return 0.3f;
                 case SoundId.Wind: return 0.5f;
                 case SoundId.Fireplace: return 0.5f;
+                case SoundId.WeaponEquip: return 0.55f;
+                case SoundId.BowRelease: return 0.7f;
+                case SoundId.BowDraw: return 0.5f;
                 default: return 0.9f;
             }
         }
@@ -256,10 +260,15 @@ namespace Grimgrave.Audio
                     return b;
 
                 case SoundId.BowRelease:
-                    b = s.Buffer(0.5f);
-                    s.Pluck(b, 110f, 0.7f, 0.992f);
-                    s.NoiseBurst(b, 0.25f, 18f, 0.01f);
-                    Synth.Filter(b, 2500, 1200, 0, 0.4f);
+                    // A soft "thwip": a short swish of air sweeping down, the string's dull thump, and only a
+                    // trace of twang (the old long, buzzing pluck grated when towers fired all game).
+                    b = s.Buffer(0.3f);
+                    s.NoiseBurst(b, 0.8f, 30f, 0f, 0.18f, 0.003f);
+                    Synth.Filter(b, 2600, 500, 1, 0.45f);
+                    s.Sine(b, 120, 85, 0.55f, 24f);
+                    s.Pluck(b, 196f, 0.1f, 0.95f);
+                    Synth.Filter(b, 3200, 1800, 0, 0.3f);
+                    Synth.Fade(b, 0.002f, 0.06f);
                     return b;
 
                 case SoundId.ArrowHit:
@@ -334,9 +343,11 @@ namespace Grimgrave.Audio
                     return b;
 
                 case SoundId.BowDraw:
-                    b = s.Buffer(0.7f);
-                    for (int i = 0; i < 30; i++) s.NoiseBurst(b, s.Range(0.2f, 0.6f), 200f, i * 0.022f, 0.02f);
-                    Synth.Filter(b, 700, 1100, 1, 0.7f);
+                    // A gentle creak of wood and string, low and soft.
+                    b = s.Buffer(0.6f);
+                    for (int i = 0; i < 14; i++) s.NoiseBurst(b, s.Range(0.15f, 0.35f), 260f, 0.03f + i * 0.035f, 0.015f);
+                    Synth.Filter(b, 500, 800, 1, 0.55f);
+                    Synth.Fade(b, 0.05f, 0.15f);
                     return b;
 
                 case SoundId.CrossbowShot:
@@ -366,10 +377,15 @@ namespace Grimgrave.Audio
                     return b;
 
                 case SoundId.WeaponEquip:
-                    b = s.Buffer(0.4f);
-                    s.NoiseBurst(b, 0.6f, 12f, 0f, -1f, 0.05f);
-                    Synth.Filter(b, 3000, 5000, 2, 0.5f);
-                    s.Sine(b, 1900, 1950, 0.3f, 9f, 0.08f);
+                    // Leather and steel: a warm scrape and the grip's soft thump, with a faint ring of metal. The
+                    // old version (high-passed hiss with a whine on top) sounded like the audio glitching.
+                    b = s.Buffer(0.32f);
+                    s.NoiseBurst(b, 0.7f, 16f, 0f, 0.22f, 0.04f);
+                    Synth.Filter(b, 1400, 700, 1, 0.35f);
+                    s.Sine(b, 150, 110, 0.5f, 28f);
+                    s.Sine(b, 2350, 2340, 0.08f, 26f, 0.05f);
+                    s.Sine(b, 3520, 3500, 0.04f, 34f, 0.05f);
+                    Synth.Fade(b, 0.004f, 0.05f);
                     return b;
 
                 case SoundId.Teleport:
@@ -495,6 +511,13 @@ namespace Grimgrave.Audio
                     s.NoiseBurst(b, 0.8f, 20f);
                     Synth.Filter(b, 4000, 4000, 2, 0.4f);
                     s.Glints(b, 18, 3500, 7500, 0.4f, 0.3f);
+                    return b;
+
+                case SoundId.GigaStomp:
+                    b = s.Buffer(0.6f);
+                    s.Sine(b, 70, 34, 0.9f, 9f);
+                    s.NoiseBurst(b, 0.5f, 22f);
+                    Synth.Filter(b, 420, 160, 0, 0.5f);
                     return b;
 
                 default: // IdolHum

@@ -1,7 +1,9 @@
 using System.Collections.Generic;
+using Grimgrave.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.XR;
 
 namespace Grimgrave.XR
@@ -19,6 +21,7 @@ namespace Grimgrave.XR
         private readonly Dictionary<Hand, HandActions> handActions = new Dictionary<Hand, HandActions>();
         private readonly List<TrackedPoseDriver> drivers = new List<TrackedPoseDriver>();
         private DesktopSimulator simulator;
+        private bool ignoringHands;
 
         public Camera Camera { get; private set; }
         public Transform Head => Camera.transform;
@@ -45,16 +48,20 @@ namespace Grimgrave.XR
             public InputAction Trigger, Grip, Stick, Primary, Secondary, Menu;
         }
 
-        public static XRRig Create(string name, Vector3 position, float yaw, int cullingMask, bool seated)
+        /// <param name="handTracking">
+        /// Whether bare hands are used at all. Only the Watcher plays without controllers; for everyone else the
+        /// hands are ignored, so putting a controller down (or the headset switching to hands) changes nothing.
+        /// </param>
+        public static XRRig Create(string name, Vector3 position, float yaw, int cullingMask, bool seated, bool handTracking = true)
         {
             var root = new GameObject(name);
             root.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
             var rig = root.AddComponent<XRRig>();
-            rig.Build(cullingMask, seated);
+            rig.Build(cullingMask, seated, handTracking);
             return rig;
         }
 
-        private void Build(int cullingMask, bool seated)
+        private void Build(int cullingMask, bool seated, bool handTracking)
         {
             var head = new GameObject("Head");
             head.transform.SetParent(transform, false);
@@ -62,9 +69,10 @@ namespace Grimgrave.XR
             Camera = head.AddComponent<Camera>();
             Camera.nearClipPlane = 0.02f;
             Camera.farClipPlane = 220f;
-            Camera.cullingMask = cullingMask;
+            Camera.cullingMask = cullingMask & ~(1 << Layers.UI);
             Camera.clearFlags = CameraClearFlags.Skybox;
             Camera.backgroundColor = Color.black;
+            AddMenuOverlay(head.transform, cullingMask);
             head.AddComponent<AudioListener>();
             AddDriver(head, "<XRHMD>/centerEyePosition", "<XRHMD>/centerEyeRotation");
 
@@ -72,7 +80,8 @@ namespace Grimgrave.XR
             Right = BuildHand(Hand.Right, "RightHand");
 
             foreach (var action in actions) action.Enable();
-            HandSkeleton.Create(this);
+            if (handTracking) HandSkeleton.Create(this);
+            else IgnoreHands();
 
             if (!XRSettings.isDeviceActive)
             {
@@ -84,6 +93,23 @@ namespace Grimgrave.XR
             {
                 SetFloorTracking();
             }
+        }
+
+        /// <summary>
+        /// Menus are drawn by a stacked overlay camera after the world, so a menu opened next to a table, a
+        /// tower or a tree is never cut into by it.
+        /// </summary>
+        private void AddMenuOverlay(Transform head, int cullingMask)
+        {
+            var go = new GameObject("Menu Overlay");
+            go.transform.SetParent(head, false);
+            var overlay = go.AddComponent<Camera>();
+            overlay.cullingMask = cullingMask & (1 << Layers.UI);
+            overlay.nearClipPlane = Camera.nearClipPlane;
+            overlay.farClipPlane = 20f;
+            overlay.clearFlags = CameraClearFlags.Depth;
+            overlay.GetUniversalAdditionalCameraData().renderType = CameraRenderType.Overlay;
+            Camera.GetUniversalAdditionalCameraData().cameraStack.Add(overlay);
         }
 
         private HandRig BuildHand(Hand hand, string usage)
@@ -186,8 +212,42 @@ namespace Grimgrave.XR
             Turn(current);
         }
 
+        // ---- Controllers only ---------------------------------------------------------------------
+
+        /// <summary>
+        /// The hand-interaction profile presents tracked hands as a controller, so without this the grip and aim
+        /// poses would jump to a bare hand whenever a controller is put down. Switching that device off keeps
+        /// this rig on the real controllers only.
+        /// </summary>
+        private void IgnoreHands()
+        {
+            ignoringHands = true;
+            foreach (var device in InputSystem.devices) DisableIfHand(device);
+            InputSystem.onDeviceChange += HandleDeviceChange;
+        }
+
+        private static bool IsHandDevice(UnityEngine.InputSystem.InputDevice device) =>
+            device.layout != null && device.layout.Contains("HandInteraction");
+
+        private static void DisableIfHand(UnityEngine.InputSystem.InputDevice device)
+        {
+            if (device.enabled && IsHandDevice(device)) InputSystem.DisableDevice(device);
+        }
+
+        private static void HandleDeviceChange(UnityEngine.InputSystem.InputDevice device, InputDeviceChange change)
+        {
+            if (change == InputDeviceChange.Added || change == InputDeviceChange.Reconnected || change == InputDeviceChange.Enabled)
+                DisableIfHand(device);
+        }
+
         private void OnDestroy()
         {
+            if (ignoringHands)
+            {
+                InputSystem.onDeviceChange -= HandleDeviceChange;
+                foreach (var device in InputSystem.devices)
+                    if (!device.enabled && IsHandDevice(device)) InputSystem.EnableDevice(device);
+            }
             foreach (var action in actions)
             {
                 action.Disable();

@@ -15,7 +15,7 @@ MonoBehaviour:
   type: 4
   displayName: Gold Mine
   description: Digs up gold, adding to your income.
-  cost: 100
+  cost: 150
   range: 0
   damage: 0
   attacksPerSecond: 0

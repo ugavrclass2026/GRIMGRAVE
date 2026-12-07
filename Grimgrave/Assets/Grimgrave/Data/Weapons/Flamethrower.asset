@@ -15,9 +15,9 @@ MonoBehaviour:
   type: 3
   displayName: Flamethrower
   description: Hold the trigger to spray fire.
-  damage: 18
+  damage: 21
   cooldown: 0
   range: 5
   projectileSpeed: 0
   aiRange: 5
-  aiDamagePerSecond: 18
+  aiDamagePerSecond: 23

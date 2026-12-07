@@ -42,11 +42,16 @@ namespace Grimgrave.Trooper.Weapons
             go.transform.SetParent(weapon.MountOnAim ? hand.Aim : hand.Grip, false);
             weapon.Model = VisualFactory.CreateMesh("Model", ModelLibrary.Weapon(type), go.transform);
             weapon.OnCreated();
-            SoundPlayer.PlayAt(SoundId.WeaponEquip, hand.Grip.position, 0.6f);
             return weapon;
         }
 
         protected virtual void OnCreated() { }
+
+        /// <summary>
+        /// Called each time the weapon is drawn into the hand. Weapons are built once and kept, so swapping is
+        /// only a show and hide: building one mid-fight caused a hitch that broke up the audio.
+        /// </summary>
+        public virtual void OnDrawn() { }
 
         /// <summary>Called every frame while the weapon is usable (not paused, dead or in a menu).</summary>
         public abstract void Tick(float deltaTime);

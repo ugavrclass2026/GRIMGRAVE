@@ -21,9 +21,9 @@ namespace Grimgrave.UI
             UIFactory.Text(go.transform, "GRIMGRAVE", 0.11f, Palette.UIAccent, new Vector3(0, 0.25f, 0), width);
             UIFactory.Text(go.transform, "Hold the chapel until dawn never comes", 0.028f, Palette.UITextDim, new Vector3(0, 0.17f, 0), width);
 
-            menu.commanderCard = RoleCard(go.transform, new Vector3(-0.22f, 0.0f, 0), "COMMANDER",
-                "Seated at the war table.\nOrder towers, move them,\nand guide your trooper.", () => menu.Choose(PlayerRole.Commander));
-            menu.trooperCard = RoleCard(go.transform, new Vector3(0.22f, 0.0f, 0), "TROOPER",
+            menu.commanderCard = RoleCard(go.transform, new Vector3(-0.22f, 0.0f, 0), "WATCHER",
+                "Seated at the war table.\nOrder towers, move them,\nand guide your keeper.", () => menu.Choose(PlayerRole.Commander));
+            menu.trooperCard = RoleCard(go.transform, new Vector3(0.22f, 0.0f, 0), "KEEPER",
                 "Boots in the graveyard.\nFight, build, repair,\nand answer the call.", () => menu.Choose(PlayerRole.Trooper));
 
             menu.status = UIFactory.Text(go.transform, OfflineText, 0.024f, Palette.UITextDim, new Vector3(0, -0.18f, 0), width);
@@ -77,8 +77,8 @@ namespace Grimgrave.UI
         private void RefreshStatus()
         {
             if (status != null) status.text = session != null ? session.Describe() : OfflineText;
-            RefreshCard(commanderCard, PlayerRole.Commander, "COMMANDER");
-            RefreshCard(trooperCard, PlayerRole.Trooper, "TROOPER");
+            RefreshCard(commanderCard, PlayerRole.Commander, "WATCHER");
+            RefreshCard(trooperCard, PlayerRole.Trooper, "KEEPER");
         }
 
         /// <summary>Online, the role the partner already holds is greyed out and can't be picked.</summary>
@@ -99,6 +99,7 @@ namespace Grimgrave.UI
         {
             var button = UIFactory.Button(parent, title, new Vector2(0.4f, 0.26f), position, onChoose);
             button.Label.fontSize = 0.05f * UIFactory.TextScale;
+            UIFactory.FitInto(button.Label, new Vector2(0.36f, 0.07f));
             button.Label.transform.localPosition = new Vector3(0, 0.08f, -UIFactory.Depth * 2.2f);
             var text = UIFactory.Text(button.transform, description, 0.021f, Palette.UIText, new Vector3(0, -0.035f, -UIFactory.Depth * 1.6f), 0.38f);
             text.alignment = TextAlignmentOptions.Center;

@@ -25,6 +25,12 @@ namespace Grimgrave.Commander
         /// <summary>Hands-only alignment: hold a fingertip this still (metres) for this long (seconds) to mark a point.</summary>
         private const float DwellRadius = 0.008f;
         private const float DwellTime = 1.2f;
+        /// <summary>A carried tower moves this many times as far across the map as the hand does.</summary>
+        private const float CarryGain = 2.4f;
+        /// <summary>How quickly a carried tower catches up with where the hand puts it (1/s): smooth, not floaty.</summary>
+        private const float CarryFollow = 30f;
+        /// <summary>A bare fingertip within this distance of a piece (board cm) shows that tower's range.</summary>
+        private const float FingerHoverRadius = 4f;
 
         private XRRig rig;
         private WarTable table;
@@ -61,6 +67,14 @@ namespace Grimgrave.Commander
         private Transform placementRing;
         private MeshRenderer placementRenderer;
         private Vector3 carryOrigin;
+        // Carrying works in the map's own space (field metres): where the hand and piece were when it was grabbed,
+        // and where the piece is drawn now. The piece moves from where it was, by the hand's movement times
+        // CarryGain, so a tower can cross the board with a small motion and never jumps into the hand.
+        private Vector3 carryHandStart;
+        private Vector3 carryPieceStart;
+        private Vector3 carryPosition;
+        private Vector3 carryField;
+        private bool carryValid;
 
         public static CommanderController Create(SceneLayout layout)
         {
@@ -127,6 +141,7 @@ namespace Grimgrave.Commander
             placement.SetActive(false);
 
             Game.Manager.GameOver += HandleGameOver;
+            Game.Manager.Started += HandleMatchStarted;
             if (layout.Hearth != null) SoundPlayer.CreateLoop(SoundId.Fireplace, layout.Hearth, 0.45f, 1f, 8f).Play();
         }
 
@@ -164,14 +179,58 @@ namespace Grimgrave.Commander
                 return;
             }
 
-            if (!Game.IsRunning || settings.IsOpen) return;
+            // Bare hands press with the fingertip, so their laser (which follows the hand) is hidden.
+            leftPointer.Suspended = rig.Left.IsHandTracked;
+            rightPointer.Suspended = rig.Right.IsHandTracked;
+
+            if (!Game.IsRunning || settings.IsOpen || !Game.Manager.HasStarted)
+            {
+                map.ShowRange(null);
+                return;
+            }
             if (!board.Active)
             {
                 // With physical pieces the real pieces move the towers, so the virtual ones stay put.
                 UpdateCarry(rig.Left, leftPointer);
                 UpdateCarry(rig.Right, rightPointer);
             }
-            map.ShowRange(selected != null ? selected.Site : null);
+            UpdateRange();
+        }
+
+        /// <summary>
+        /// A tower's reach shows while it is carried (where it would land), pointed at or touched, or selected.
+        /// </summary>
+        private void UpdateRange()
+        {
+            if (carried != null)
+            {
+                map.ShowRange(carried.Site, carryField, carryValid);
+                return;
+            }
+            var piece = leftPointer.Hovered as MapSitePiece ?? rightPointer.Hovered as MapSitePiece ?? FingerHoveredPiece() ?? selected;
+            map.ShowRange(piece != null ? piece.Site : null);
+        }
+
+        /// <summary>The piece under a bare fingertip held just above the board, if any.</summary>
+        private MapSitePiece FingerHoveredPiece()
+        {
+            MapSitePiece best = null;
+            float bestDistance = FingerHoverRadius;
+            foreach (var hand in new[] { rig.Left, rig.Right })
+            {
+                if (!hand.IsHandTracked || hand.Fingertip == null) continue;
+                Vector3 tip = hand.Fingertip.position;
+                if (Vector3.Dot(tip - map.Content.position, map.Up) > 0.12f) continue;
+                Vector3 field = map.WorldToField(tip);
+                foreach (var piece in map.SitePieces)
+                {
+                    float distance = FieldLayout.FlatDistance(piece.transform.localPosition, field);
+                    if (distance >= bestDistance) continue;
+                    bestDistance = distance;
+                    best = piece;
+                }
+            }
+            return best;
         }
 
         // ---- Before the first wave ---------------------------------------------------------------
@@ -185,6 +244,7 @@ namespace Grimgrave.Commander
             {
                 startScreenShown = true;
                 startScreen = StartScreen.Create(rig, DescribeStart, () => board.BoardReady, StartMatch, OpenSettings, -0.34f);
+                startScreen.HideWhen = () => settings.IsOpen || calibrating || alignStep != AlignStep.None;
             }
 
             // Online, the Trooper's machine runs the match: keep it told whether the Commander is ready.
@@ -212,7 +272,7 @@ namespace Grimgrave.Commander
         private string DescribeStart()
         {
             var text = new System.Text.StringBuilder();
-            text.AppendLine(StartScreen.Line(true, NetSession.InMatch ? "The Trooper is in the graveyard" : "The AI Trooper is standing by"));
+            text.AppendLine(StartScreen.Line(true, NetSession.InMatch ? "The Keeper is in the graveyard" : "The AI Keeper is standing by"));
             if (board.Active)
             {
                 bool aligned = GameSettings.BoardPose.HasValue;
@@ -232,7 +292,8 @@ namespace Grimgrave.Commander
 
         private void Select(MapSitePiece piece)
         {
-            if (carried != null || settings.IsOpen) return;
+            // Nothing can be ordered until both players are set up and the match has started.
+            if (carried != null || settings.IsOpen || !Game.Manager.HasStarted) return;
             SetSelected(piece);
             towerMenu.Show(piece.Site, piece.transform.position);
             SoundPlayer.PlayAt(SoundId.PiecePickup, piece.transform.position, 0.4f, 1.3f);
@@ -253,10 +314,17 @@ namespace Grimgrave.Commander
                 if (towerMenu.Site != null) towerMenu.Hide();
                 return;
             }
+            if (!Game.Manager.HasStarted) return;
             if (settings.IsOpen) settings.Close();
             SetSelected(map.PieceFor(site));
             towerMenu.Show(site, map.FieldToWorld(PhysicalBoard.PlatformCenter), fromPlatform: true);
             SoundPlayer.PlayAt(SoundId.PiecePickup, map.FieldToWorld(PhysicalBoard.PlatformCenter), 0.4f, 1.3f);
+        }
+
+        /// <summary>A piece already standing on the upgrade platform at the start opens its orders now.</summary>
+        private void HandleMatchStarted()
+        {
+            if (board.Active && board.PlatformSite != null) HandlePlatformSite(board.PlatformSite);
         }
 
         private void HandleSettingsChanged()
@@ -277,18 +345,29 @@ namespace Grimgrave.Commander
             }
             if (carried == null || carryingHand != hand) return;
 
-            Vector3 holdPoint = hand.Grip.position + hand.Grip.forward * 0.03f;
+            // The piece moves from where it was by the hand's movement, scaled up across the board (but not in
+            // height), then eases toward that spot so tracking jitter doesn't shake it.
+            Vector3 delta = map.Content.InverseTransformPoint(HoldPoint(hand)) - carryHandStart;
+            Vector3 target = carryPieceStart + new Vector3(delta.x * CarryGain, delta.y, delta.z * CarryGain);
+            float edge = FieldLayout.HalfSize;
+            target.x = Mathf.Clamp(target.x, -edge, edge);
+            target.z = Mathf.Clamp(target.z, -edge, edge);
+            target.y = Mathf.Clamp(target.y, 1.5f, 25f);
+            carryPosition = Vector3.Lerp(carryPosition, target, 1f - Mathf.Exp(-CarryFollow * Time.unscaledDeltaTime));
+
+            Vector3 holdPoint = map.Content.TransformPoint(carryPosition);
             carriedModel.transform.position = holdPoint;
-            carriedModel.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(hand.Grip.forward, map.Up), map.Up);
+            Quaternion facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(hand.Grip.forward, map.Up), map.Up);
+            carriedModel.transform.rotation = Quaternion.Slerp(carriedModel.transform.rotation, facing, 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
 
-            Vector3 field = map.WorldToField(holdPoint);
-            bool valid = Game.Towers.ValidatePlacement(carried.Site, field, out _);
+            carryField = FieldLayout.Flatten(carryPosition);
+            carryValid = Game.Towers.ValidatePlacement(carried.Site, carryField, out _);
             placementRing.gameObject.SetActive(true);
-            placementRing.localPosition = field + Vector3.up * 0.2f;
+            placementRing.localPosition = carryField + Vector3.up * 0.2f;
             placementRing.localScale = Vector3.one * carried.Site.FootprintRadius * 1.3f;
-            placementRenderer.sharedMaterial = VisualFactory.Additive(valid ? Palette.Valid : Palette.Invalid);
+            placementRenderer.sharedMaterial = VisualFactory.Additive(carryValid ? Palette.Valid : Palette.Invalid);
 
-            if (!hand.Input.GripHeld) EndCarry(valid ? field : carryOrigin);
+            if (!hand.Input.GripHeld) EndCarry(carryValid ? carryField : carryOrigin);
         }
 
         private MapSitePiece FindGrabbable(HandRig hand, UIPointer pointer)
@@ -309,18 +388,26 @@ namespace Grimgrave.Commander
             return best;
         }
 
+        private static Vector3 HoldPoint(HandRig hand) => hand.Grip.position + hand.Grip.forward * 0.03f;
+
         private void BeginCarry(HandRig hand, MapSitePiece piece)
         {
             towerMenu.Hide();
             carryingHand = hand;
             carried = piece;
             carryOrigin = piece.Site.Position;
+            carryHandStart = map.Content.InverseTransformPoint(HoldPoint(hand));
+            carryPieceStart = piece.transform.localPosition + Vector3.up * 3f; // lifted 3 cm off the board
+            carryPosition = carryPieceStart;
+            carryField = piece.Site.Position;
+            carryValid = true;
             piece.Site.BeginMove();
             piece.SetCarried(true);
 
             var model = ModelLibrary.Tower(piece.Site.Definition.type, piece.Site.Upgrade);
             carriedModel = VisualFactory.CreateMesh("Carried", model.Body, null, null, Layers.Commander);
             carriedModel.transform.localScale = Vector3.one * MapView.Scale * MapSitePiece.PieceScale;
+            carriedModel.transform.SetPositionAndRotation(map.Content.TransformPoint(carryPosition), piece.transform.rotation);
             hand.Haptic(0.4f, 0.05f);
             SoundPlayer.PlayAt(SoundId.PiecePickup, hand.Grip.position, 0.7f);
         }
@@ -550,6 +637,11 @@ namespace Grimgrave.Commander
         {
             SoundPlayer.FieldToMap = null;
             GameSettings.Changed -= HandleSettingsChanged;
+            if (Game.Manager != null)
+            {
+                Game.Manager.Started -= HandleMatchStarted;
+                Game.Manager.GameOver -= HandleGameOver;
+            }
             MenuPlacement.WithinReach = false;
         }
     }

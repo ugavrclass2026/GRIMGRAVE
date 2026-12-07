@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Grimgrave.Runtime::Grimgrave.Core.BalanceSettings
   startingGold: 200
   passiveGoldPerSecond: 3
-  goldMineBonusPerSecond: 2
+  goldMineBonusPerSecond: 1
   betterMiningBonusPerSecond: 2
   upgradeCost: 100
   firstWaveDelay: 30
@@ -29,14 +29,14 @@ MonoBehaviour:
   groupSizeScalePerWave: 0.04
   wavesPerExtraSpawnPoint: 3
   maxSpawnPoints: 4
-  coreHealth: 4000
+  coreHealth: 3000
   coreRadius: 4
   constructionRadius: 5
   upgradeBuildTime: 5
   repairPerSecond: 10
-  moveStartupTime: 3
+  moveStartupTime: 4
   ruinFootprintRadius: 1.8
-  fireArrowDamage: 6
+  fireArrowDamage: 8
   poisonMaxHealthFraction: 0.02
   wallDamageReduction: 0.4
   strongerWallsReduction: 0.2
@@ -49,30 +49,30 @@ MonoBehaviour:
   scorcherMaxTargets: 5
   biggerSprayMaxTargets: 10
   biggerSprayRangeBonus: 2.5
-  stickyFireDamagePerSecond: 4
+  stickyFireDamagePerSecond: 5
   stickyFireDuration: 3
   warMineDamageBonus: 0.2
   sharperWeaponsBonus: 0.35
   soothingHealPerSecond: 5
-  soothingTeleportRechargeMultiplier: 2
+  soothingTeleportRechargeMultiplier: 0.5
   cleansingArmorMultiplier: 0.4
-  finisherIntervalMultiplier: 2
+  finisherIntervalMultiplier: 4
   piercerDamageMultiplier: 0.65
   piercerExtraTargets: 2
   trooperHealth: 150
   respawnTime: 15
-  teleportCooldown: 3
+  teleportCooldown: 2
   teleportRange: 10
   baseWeaponSlots: 1
   eventChancePerWave: 0.4
   firstEventWave: 2
   goldChestLifetime: 30
-  goldChestBaseReward: 150
-  goldChestRewardPerWave: 25
+  goldChestBaseReward: 100
+  goldChestRewardPerWave: 10
   tombstoneHealth: 200
   tombstoneSpawnInterval: 10
   tombstoneSpawnCount: 2
   ratCount: 6
   ratHealth: 12
-  ratDrainPerSecond: 3
+  ratDrainPerSecond: 2
   idolHealth: 150

@@ -16,10 +16,10 @@ MonoBehaviour:
   displayName: Archer Outpost
   description: Looses arrows at the nearest threat to the chapel from a long way
     off.
-  cost: 50
-  range: 18
-  damage: 14
-  attacksPerSecond: 1.2
+  cost: 60
+  range: 19
+  damage: 17
+  attacksPerSecond: 1
   maxHealth: 300
   footprintRadius: 1.6
   buildTime: 6

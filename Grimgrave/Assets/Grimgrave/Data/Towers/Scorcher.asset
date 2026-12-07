@@ -15,8 +15,8 @@ MonoBehaviour:
   type: 3
   displayName: Scorcher
   description: Breathes fire over groups of nearby enemies.
-  cost: 100
-  range: 5.5
+  cost: 120
+  range: 6
   damage: 18
   attacksPerSecond: 0.8
   maxHealth: 300

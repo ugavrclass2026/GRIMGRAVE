@@ -14,7 +14,7 @@ namespace Grimgrave.Commander
     /// </summary>
     public sealed class TowerMenu : MonoBehaviour
     {
-        private const float Width = 0.46f;
+        private const float Width = 0.5f;
         private const float RefreshInterval = 0.25f;
 
         private TowerSite site;
@@ -93,7 +93,7 @@ namespace Grimgrave.Commander
                     break;
                 case SiteState.Ordered:
                     title = $"{site.PendingDefinition.displayName} (ordered)";
-                    height = BuildPending("Awaiting the trooper's hands", () => site.CancelOrder(), "Cancel order (refund)");
+                    height = BuildPending("Awaiting the keeper's hands", () => site.CancelOrder(), "Cancel order (refund)");
                     break;
                 default:
                     title = site.Definition.displayName + (site.Upgrade != UpgradePath.None ? $": {site.Definition.GetUpgrade(site.Upgrade).displayName}" : "");
@@ -107,29 +107,39 @@ namespace Grimgrave.Commander
             }
 
             UIFactory.Panel(content, "Panel", new Vector2(Width, height));
-            UIFactory.Text(content, title, 0.03f, Palette.UIAccent, new Vector3(0, height * 0.5f - 0.035f, 0), Width - 0.08f);
+            UIFactory.FitInto(UIFactory.Text(content, title, 0.03f, Palette.UIAccent, new Vector3(0, height * 0.5f - HeaderTitle, 0)),
+                new Vector2(Width - 0.14f, 0.045f));
             UIFactory.Button(content, "X", new Vector2(0.045f, 0.045f), new Vector3(Width * 0.5f - 0.035f, height * 0.5f - 0.035f, 0), Hide);
-            status = UIFactory.Text(content, "", 0.02f, Palette.UIText, new Vector3(0, height * 0.5f - 0.07f, 0), Width - 0.06f);
+            status = UIFactory.FitInto(UIFactory.Text(content, "", 0.019f, Palette.UIText, new Vector3(0, height * 0.5f - HeaderStatus, 0)),
+                new Vector2(Width - 0.06f, 0.03f));
             Refresh();
         }
 
+        // Header: title, then the treasury/health line; the body starts below it.
+        private const float HeaderTitle = 0.035f;
+        private const float HeaderStatus = 0.072f;
+        private const float BodyTop = 0.1f;
+        private const float Footer = 0.05f;
+
         private float BuildRuinOptions()
         {
+            const float rowHeight = 0.082f;
+            const float buttonHeight = 0.07f;
             var towers = Game.Database.towers;
             int rows = Mathf.CeilToInt(towers.Count / 2f);
-            float height = 0.12f + rows * 0.072f + 0.02f;
-            float top = height * 0.5f - 0.125f;
+            float height = BodyTop + rows * rowHeight + 0.02f;
+            float top = height * 0.5f - BodyTop - buttonHeight * 0.5f;
             for (int i = 0; i < towers.Count; i++)
             {
                 var tower = towers[i];
                 float x = (i % 2 == 0 ? -1f : 1f) * (Width * 0.25f);
-                float y = top - (i / 2) * 0.072f;
-                var button = UIFactory.Button(content, $"{tower.displayName}\n<size=70%><color=#F2C060>{tower.cost} gold</color></size>",
-                    new Vector2(Width * 0.47f, 0.062f), new Vector3(x, y, 0), () =>
+                float y = top - (i / 2) * rowHeight;
+                var button = UIFactory.Button(content, $"{tower.displayName}\n<size=75%><color=#F2C060>{tower.cost} gold</color></size>",
+                    new Vector2(Width * 0.47f, buttonHeight), new Vector3(x, y, 0), () =>
                     {
                         if (site.TryOrder(tower) && !onPlatform) Hide();
                     });
-                button.Label.fontSize = 0.022f * UIFactory.TextScale;
+                button.SetLabelHeight(0.02f);
                 costButtons.Add((button, tower.cost));
             }
             return height;
@@ -137,39 +147,56 @@ namespace Grimgrave.Commander
 
         private float BuildUpgradeOptions()
         {
-            const float height = 0.36f;
+            const float buttonHeight = 0.12f;
+            const float gap = 0.016f;
+            float height = BodyTop + buttonHeight * 2f + gap + Footer + 0.01f;
+            float top = height * 0.5f - BodyTop;
             int cost = Game.Balance.upgradeCost;
-            AddUpgradeButton(UpgradePath.A, new Vector3(0, 0.03f, 0), cost);
-            AddUpgradeButton(UpgradePath.B, new Vector3(0, -0.07f, 0), cost);
-            UIFactory.Text(content, MoveHint, 0.017f, Palette.UITextDim, new Vector3(0, -0.145f, 0), Width - 0.06f);
+            AddUpgradeButton(UpgradePath.A, new Vector3(0, top - buttonHeight * 0.5f, 0), buttonHeight, cost);
+            AddUpgradeButton(UpgradePath.B, new Vector3(0, top - buttonHeight * 1.5f - gap, 0), buttonHeight, cost);
+            AddFooter(height, MoveHint);
             return height;
         }
 
-        private void AddUpgradeButton(UpgradePath path, Vector3 position, int cost)
+        private void AddUpgradeButton(UpgradePath path, Vector3 position, float buttonHeight, int cost)
         {
             var upgrade = site.Definition.GetUpgrade(path);
             var button = UIFactory.Button(content,
-                $"{upgrade.displayName}  <color=#F2C060>{cost}g</color>\n<size=65%>{upgrade.description}</size>",
-                new Vector2(Width - 0.06f, 0.085f), position, () => site.TryOrderUpgrade(path));
-            button.Label.fontSize = 0.022f * UIFactory.TextScale;
+                $"{upgrade.displayName}  <color=#F2C060>{cost} gold</color>\n<size=72%>{upgrade.description}</size>",
+                new Vector2(Width - 0.06f, buttonHeight), position, () => site.TryOrderUpgrade(path));
+            button.SetLabelHeight(0.021f);
             costButtons.Add((button, cost));
         }
 
         private float BuildPending(string message, System.Action cancel, string cancelLabel)
         {
-            const float height = 0.24f;
-            UIFactory.Text(content, message, 0.022f, Palette.UIText, new Vector3(0, 0.0f, 0), Width - 0.06f);
-            UIFactory.Button(content, cancelLabel, new Vector2(Width - 0.1f, 0.055f), new Vector3(0, -0.07f, 0), cancel);
+            const float messageHeight = 0.06f;
+            const float buttonHeight = 0.055f;
+            float height = BodyTop + messageHeight + 0.02f + buttonHeight + 0.03f;
+            float top = height * 0.5f - BodyTop;
+            UIFactory.FitInto(UIFactory.Text(content, message, 0.021f, Palette.UIText, new Vector3(0, top - messageHeight * 0.5f, 0)),
+                new Vector2(Width - 0.06f, messageHeight));
+            UIFactory.Button(content, cancelLabel, new Vector2(Width - 0.1f, buttonHeight),
+                new Vector3(0, top - messageHeight - 0.02f - buttonHeight * 0.5f, 0), cancel);
             return height;
         }
 
         private float BuildInfo()
         {
-            const float height = 0.2f;
+            const float descriptionHeight = 0.09f;
+            float height = BodyTop + descriptionHeight + Footer + 0.01f;
+            float top = height * 0.5f - BodyTop;
             string description = site.Upgrade != UpgradePath.None ? site.Definition.GetUpgrade(site.Upgrade).description : site.Definition.description;
-            UIFactory.Text(content, description, 0.019f, Palette.UIText, new Vector3(0, -0.01f, 0), Width - 0.06f);
-            UIFactory.Text(content, MoveHint, 0.017f, Palette.UITextDim, new Vector3(0, -0.07f, 0), Width - 0.06f);
+            UIFactory.FitInto(UIFactory.Text(content, description, 0.019f, Palette.UIText, new Vector3(0, top - descriptionHeight * 0.5f, 0),
+                1f, TextAlignmentOptions.Top), new Vector2(Width - 0.06f, descriptionHeight));
+            AddFooter(height, MoveHint);
             return height;
+        }
+
+        private void AddFooter(float height, string text)
+        {
+            UIFactory.FitInto(UIFactory.Text(content, text, 0.017f, Palette.UITextDim, new Vector3(0, -height * 0.5f + Footer * 0.55f, 0)),
+                new Vector2(Width - 0.06f, 0.03f));
         }
 
         private string MoveHint => onPlatform ? "Set the piece back on the board" : "Squeeze grip on the piece to move it";

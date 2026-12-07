@@ -6,7 +6,9 @@ namespace Grimgrave.Towers
 {
     /// <summary>
     /// What the trooper sees at a building site: rubble, a ghostly blueprint and beacon while the commander's
-    /// order waits for them, the finished tower with an aiming turret, and health or progress bars.
+    /// order waits for them, the finished tower with an aiming turret, and health or progress bars. The bars
+    /// hang just above head height on the side facing the viewer, and a faint ring on the ground shows how close
+    /// the keeper must stand to build or repair.
     /// </summary>
     public sealed class TowerSiteVisual : MonoBehaviour
     {
@@ -18,6 +20,9 @@ namespace Grimgrave.Towers
         private GameObject beacon;
         private WorldBar healthBar;
         private WorldBar progressBar;
+        private GameObject workRing;
+        private MeshRenderer workRingRenderer;
+        private bool workRingLit;
         private ParticleSystem smoke;
         private TowerModel model;
         private TowerBehaviour subscribedBehaviour;
@@ -31,8 +36,12 @@ namespace Grimgrave.Towers
         {
             site = owner;
             site.Changed += _ => Rebuild();
-            healthBar = WorldBar.Create(transform, Vector3.up * 5.5f, 1.6f, 0.12f, new Color(0.75f, 0.12f, 0.1f), Layers.Field);
-            progressBar = WorldBar.Create(transform, Vector3.up * 4.8f, 1.6f, 0.12f, Palette.Holy, Layers.Field);
+            healthBar = WorldBar.Create(transform, Vector3.up * BarHeight, BarWidth, 0.09f, new Color(0.75f, 0.12f, 0.1f), Layers.Field);
+            progressBar = WorldBar.Create(transform, Vector3.up * BarHeight, BarWidth, 0.09f, Palette.Holy, Layers.Field);
+            workRing = VisualFactory.CreateMesh("Work Range", ModelLibrary.ThinRing(), transform, VisualFactory.Additive(WorkRingDim), Layers.Field);
+            workRing.transform.localPosition = Vector3.up * 0.05f;
+            workRingRenderer = workRing.GetComponent<MeshRenderer>();
+            workRing.SetActive(false);
             smoke = Effects.CreateAttached(EffectKind.SmokeColumn, transform, Vector3.up * 2f);
             Rebuild();
         }
@@ -97,6 +106,37 @@ namespace Grimgrave.Towers
             child = null;
         }
 
+        private const float BarHeight = 2.2f;
+        private const float BarWidth = 1.2f;
+        private static readonly Color WorkRingDim = Palette.Holy * 0.22f;
+        private static readonly Color WorkRingLit = Palette.Holy * 0.5f;
+
+        /// <summary>Hangs the bars on the tower's face toward the viewer, just above head height.</summary>
+        private void PlaceBars(bool showHealth, bool showProgress)
+        {
+            if (!showHealth && !showProgress) return;
+            var camera = Camera.main;
+            Vector3 toViewer = camera != null ? camera.transform.position - transform.position : -transform.forward;
+            toViewer.y = 0f;
+            toViewer = toViewer.sqrMagnitude > 0.001f ? toViewer.normalized : Vector3.forward;
+            Vector3 anchor = transform.position + toViewer * (site.FootprintRadius + 0.3f) + Vector3.up * BarHeight;
+            progressBar.transform.position = anchor;
+            healthBar.transform.position = anchor + Vector3.up * (showProgress ? 0.17f : 0f);
+        }
+
+        /// <summary>The ring the keeper stands inside to build or repair, lit while they're working here.</summary>
+        private void UpdateWorkRing()
+        {
+            bool needsWork = !site.IsHeld && (site.AwaitsTrooper || site.NeedsRepair);
+            if (workRing.activeSelf != needsWork) workRing.SetActive(needsWork);
+            if (!needsWork) return;
+            workRing.transform.localScale = Vector3.one * (site.FootprintRadius + Game.Balance.constructionRadius);
+            bool lit = Game.Towers.CurrentWorkSite == site;
+            if (lit == workRingLit) return;
+            workRingLit = lit;
+            workRingRenderer.sharedMaterial = VisualFactory.Additive(lit ? WorkRingLit : WorkRingDim);
+        }
+
         private void HandleFired(Vector3 target)
         {
             if (turret == null) return;
@@ -126,6 +166,9 @@ namespace Grimgrave.Towers
             progressBar.SetVisible(showProgress);
             if (showProgress)
                 progressBar.SetFraction(startingUp ? 1f - site.StartupRemaining / Game.Balance.moveStartupTime : site.Progress);
+
+            PlaceBars(showHealth, showProgress);
+            UpdateWorkRing();
 
             bool burning = site.IsBuilt && !site.IsHeld && site.Health.Fraction < 0.45f;
             if (burning && !smoke.isEmitting) smoke.Play();

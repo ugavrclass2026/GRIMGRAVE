@@ -42,6 +42,19 @@ namespace Grimgrave.UI
             return tmp;
         }
 
+        /// <summary>
+        /// Keeps text inside a box: it starts at its set size and shrinks (down to <paramref name="minHeight"/>)
+        /// until it fits, so long names and descriptions never spill over their neighbours.
+        /// </summary>
+        public static TextMeshPro FitInto(TextMeshPro text, Vector2 box, float minHeight = 0.009f)
+        {
+            text.rectTransform.sizeDelta = box;
+            text.fontSizeMax = text.fontSize;
+            text.fontSizeMin = Mathf.Min(minHeight * TextScale, text.fontSize);
+            text.enableAutoSizing = true;
+            return text;
+        }
+
         /// <summary>TextMeshPro point size that yields one metre of cap height in 3D text.</summary>
         public const float TextScale = 13.5f;
 

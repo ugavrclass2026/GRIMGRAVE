@@ -41,7 +41,7 @@ namespace Grimgrave.Net
 
         private void HandlePartnerLeft()
         {
-            Debug.Log("[Grimgrave] The Commander left; the AI commander takes over.");
+            Debug.Log("[Grimgrave] The Watcher left; the AI watcher takes over.");
             if (GetComponent<AICommander>() == null) gameObject.AddComponent<AICommander>();
             enabled = false;
         }

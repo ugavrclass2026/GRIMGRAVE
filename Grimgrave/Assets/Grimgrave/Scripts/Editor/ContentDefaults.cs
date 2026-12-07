@@ -96,14 +96,14 @@ namespace Grimgrave.EditorTools
                         "War Mine", "Mines iron instead of gold: all damage-dealing towers hit harder.");
                     break;
                 case TowerType.Barrack:
-                    Set(t, "Barrack", "Another place for the trooper to change weapons.", 50, 0f, 0f, 0f, 1.9f, null);
-                    Upgrades(t, "Sharper Weapons", "The trooper's weapons deal more damage.",
-                        "Bigger Pockets", "The trooper can carry one more weapon.");
+                    Set(t, "Barrack", "Another place for the keeper to change weapons.", 50, 0f, 0f, 0f, 1.9f, null);
+                    Upgrades(t, "Sharper Weapons", "The keeper's weapons deal more damage.",
+                        "Bigger Pockets", "The keeper can carry one more weapon.");
                     break;
                 case TowerType.HolyFountain:
                     Set(t, "Holy Fountain", "Constantly sears every enemy within its wide radius.",
                         150, 12f, 3f, 4f, 1.8f, WeaponType.HolyWater);
-                    Upgrades(t, "Soothing Aura", "Heals the trooper and speeds their teleport within range.",
+                    Upgrades(t, "Soothing Aura", "Heals the keeper and speeds their teleport within range.",
                         "Cleansing Aura", "Strips armor from every enemy within range.");
                     break;
                 case TowerType.Executor:

@@ -23,6 +23,7 @@ namespace Grimgrave.UI
             background = back.GetComponent<MeshRenderer>();
             text = UIFactory.Text(transform, label, Mathf.Min(size.y * 0.42f, 0.05f), Palette.UIText,
                 new Vector3(0, 0, -UIFactory.Depth * 1.2f), size.x * 0.92f, TextAlignmentOptions.Center, layer);
+            UIFactory.FitInto(text, new Vector2(size.x * 0.9f, size.y * 0.88f));
             var collider = gameObject.AddComponent<BoxCollider>();
             collider.size = new Vector3(size.x, size.y, UIFactory.Depth * 3f);
             collider.center = new Vector3(0, 0, -UIFactory.Depth);
@@ -30,6 +31,9 @@ namespace Grimgrave.UI
         }
 
         public void SetLabel(string label) => text.text = label;
+
+        /// <summary>The label's largest size (cap height in metres); it still shrinks to fit the button.</summary>
+        public void SetLabelHeight(float height) => text.fontSizeMax = height * UIFactory.TextScale;
 
         public override void OnPointerDown(UIPointer pointer, Vector3 point) => pressedInside = Interactable;
 
@@ -44,7 +48,7 @@ namespace Grimgrave.UI
             pressedInside = false;
         }
 
-        public override void OnPoke()
+        public override void OnPoke(Vector3 point)
         {
             if (!Interactable) return;
             UIPointer.PlayClick();

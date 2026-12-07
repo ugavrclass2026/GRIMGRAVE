@@ -15,7 +15,7 @@ MonoBehaviour:
   type: 6
   displayName: Holy Fountain
   description: Constantly sears every enemy within its wide radius.
-  cost: 150
+  cost: 180
   range: 12
   damage: 3
   attacksPerSecond: 4
@@ -24,7 +24,7 @@ MonoBehaviour:
   buildTime: 6
   upgradeA:
     displayName: Soothing Aura
-    description: Heals the trooper and speeds their teleport within range.
+    description: Heals the keeper and speeds their teleport within range.
   upgradeB:
     displayName: Cleansing Aura
     description: Strips armor from every enemy within range.

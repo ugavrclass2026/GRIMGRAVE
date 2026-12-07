@@ -63,7 +63,7 @@ def marker_page(marker_id):
     title = f"Marker {marker_id}: {name} corner"
     draw.text((PAGE[0] // 2, cm(2.2)), title, fill=0, font=font(80), anchor="mm")
     notes = [
-        "Corners are named as seen from the Commander's seat.",
+        "Corners are named as seen from the Watcher's seat.",
         "Tape it flat at that corner of the board, the right way up.",
         "Keep the white border. Don't let pieces or hands rest on it.",
     ]
@@ -90,8 +90,8 @@ def platform_page():
 
     x, z = PLATFORM_CENTER
     notes = [
-        f"Tape it with its cross {x:g} cm to the RIGHT of the map's centre",
-        "(the centre of the four markers), level with it, seen from the Commander's seat.",
+        f"Tape it with its cross {x:g} cm to the RIGHT of the map's centre and",
+        f"{-z:g} cm TOWARD the Watcher's seat (the centre is the middle of the four markers).",
         "The camera must see it too.",
         "Set a piece here to choose its tower or upgrade in VR.",
         "Don't trim inside the outer circle.",

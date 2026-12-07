@@ -14,7 +14,7 @@ namespace Grimgrave.FieldEvents
 
         public override FieldEventKind Kind => FieldEventKind.MoonstoneIdol;
         public override string Title => "Moonstone Idol";
-        public override string Objective => "Destroy it: it hides enemies and blinds the trooper";
+        public override string Objective => "Destroy it: it hides enemies and blinds the keeper";
 
         public void Begin()
         {

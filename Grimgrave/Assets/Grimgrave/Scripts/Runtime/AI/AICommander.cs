@@ -37,7 +37,7 @@ namespace Grimgrave.AI
 
         private void Update()
         {
-            if (!Game.IsRunning) return;
+            if (!Game.IsRunning || !Game.Manager.HasStarted) return;
             timer -= Time.deltaTime;
             if (timer > 0f) return;
             timer = DecisionInterval;

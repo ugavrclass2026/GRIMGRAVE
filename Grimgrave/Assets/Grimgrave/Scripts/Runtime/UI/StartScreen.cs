@@ -22,8 +22,17 @@ namespace Grimgrave.UI
         private Func<bool> canStart;
         private Action start;
         private TextMeshPro body;
+        private TextMeshPro sideBody;
+        private Func<string> describeSide;
         private UIButton startButton;
         private float refreshTimer;
+        private GameObject content;
+
+        /// <summary>
+        /// While this returns true the screen is hidden, e.g. while the settings menu is open in front of it, so
+        /// the two never overlap.
+        /// </summary>
+        public Func<bool> HideWhen { get; set; }
 
         /// <param name="describe">The status lines (rich text), refreshed a few times a second.</param>
         /// <param name="canStart">Whether Start is allowed yet.</param>
@@ -38,22 +47,25 @@ namespace Grimgrave.UI
             screen.describe = describe;
             screen.canStart = canStart;
             screen.start = start;
+            screen.content = VisualFactory.CreateEmpty("Content", go.transform, Layers.UI);
+            var root = screen.content.transform;
 
-            UIFactory.Panel(go.transform, "Panel", new Vector2(Width, Height));
-            UIFactory.Text(go.transform, "BEFORE THE FIRST WAVE", 0.034f, Palette.UIAccent, new Vector3(0, Height * 0.5f - 0.04f, 0), Width - 0.04f);
-            screen.body = UIFactory.Text(go.transform, "", 0.021f, Palette.UIText, new Vector3(0, 0.025f, 0), Width - 0.06f,
+            UIFactory.Panel(root, "Panel", new Vector2(Width, Height));
+            UIFactory.FitInto(UIFactory.Text(root, "BEFORE THE FIRST WAVE", 0.034f, Palette.UIAccent, new Vector3(0, Height * 0.5f - 0.04f, 0), Width - 0.04f),
+                new Vector2(Width - 0.06f, 0.045f));
+            screen.body = UIFactory.Text(root, "", 0.021f, Palette.UIText, new Vector3(0, 0.025f, 0), Width - 0.06f,
                 TextAlignmentOptions.TopLeft);
             screen.body.rectTransform.sizeDelta = new Vector2(Width - 0.06f, 0.2f);
 
             float buttonY = -Height * 0.5f + 0.055f;
             if (openSettings != null)
             {
-                screen.startButton = UIFactory.Button(go.transform, "Start the game", new Vector2(0.3f, 0.065f), new Vector3(-0.1f, buttonY, 0), screen.Press);
-                UIFactory.Button(go.transform, "Settings", new Vector2(0.17f, 0.065f), new Vector3(0.165f, buttonY, 0), openSettings);
+                screen.startButton = UIFactory.Button(root, "Start the game", new Vector2(0.3f, 0.065f), new Vector3(-0.1f, buttonY, 0), screen.Press);
+                UIFactory.Button(root, "Settings", new Vector2(0.17f, 0.065f), new Vector3(0.165f, buttonY, 0), openSettings);
             }
             else
             {
-                screen.startButton = UIFactory.Button(go.transform, "Start the game", new Vector2(0.34f, 0.065f), new Vector3(0, buttonY, 0), screen.Press);
+                screen.startButton = UIFactory.Button(root, "Start the game", new Vector2(0.34f, 0.065f), new Vector3(0, buttonY, 0), screen.Press);
             }
 
             MenuPlacement.InFrontOf(go.transform, rig, 0.7f, 0.1f);
@@ -67,6 +79,27 @@ namespace Grimgrave.UI
             }
             screen.Refresh();
             return screen;
+        }
+
+        /// <summary>
+        /// Adds a panel beside the screen, angled in toward the player (e.g. the controls). Its text is refreshed
+        /// with the status, so it can follow settings such as the weapon hand.
+        /// </summary>
+        public void AddSidePanel(string title, Func<string> describe, float width = 0.5f)
+        {
+            const float gap = 0.03f;
+            const float angle = 28f;
+            var side = VisualFactory.CreateEmpty(title, content.transform, Layers.UI).transform;
+            float half = width * 0.5f;
+            side.localPosition = new Vector3(Width * 0.5f + gap + half * Mathf.Cos(angle * Mathf.Deg2Rad), 0f,
+                -half * Mathf.Sin(angle * Mathf.Deg2Rad));
+            side.localRotation = Quaternion.Euler(0f, angle, 0f);
+            UIFactory.Panel(side, "Panel", new Vector2(width, Height));
+            UIFactory.Text(side, title, 0.034f, Palette.UIAccent, new Vector3(0, Height * 0.5f - 0.04f, 0), width - 0.04f);
+            sideBody = UIFactory.Text(side, "", 0.0185f, Palette.UIText, new Vector3(0, -0.025f, 0), width - 0.05f, TextAlignmentOptions.TopLeft);
+            UIFactory.FitInto(sideBody, new Vector2(width - 0.05f, Height - 0.1f));
+            describeSide = describe;
+            Refresh();
         }
 
         private void Press()
@@ -83,6 +116,9 @@ namespace Grimgrave.UI
                 Destroy(gameObject);
                 return;
             }
+            bool hidden = HideWhen != null && HideWhen();
+            if (content.activeSelf == hidden) content.SetActive(!hidden);
+            if (hidden) return;
             refreshTimer -= Time.unscaledDeltaTime;
             if (refreshTimer <= 0f) Refresh();
         }
@@ -91,6 +127,7 @@ namespace Grimgrave.UI
         {
             refreshTimer = RefreshInterval;
             body.text = describe();
+            if (sideBody != null) sideBody.text = describeSide();
             bool ready = canStart();
             if (startButton.Interactable != ready) startButton.SetInteractable(ready);
         }

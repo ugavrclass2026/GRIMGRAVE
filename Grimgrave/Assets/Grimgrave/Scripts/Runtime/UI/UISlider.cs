@@ -61,10 +61,20 @@ namespace Grimgrave.UI
 
         public override void OnPointerDrag(UIPointer pointer, Vector3 point)
         {
-            float x = transform.InverseTransformPoint(point).x;
             float previous = value;
-            SetValue((x + width * 0.5f) / width);
-            if (Mathf.Abs(previous - value) > 0.04f) pointer.Hand.Haptic(0.05f, 0.01f);
+            SetFromPoint(point);
+            if (pointer != null && Mathf.Abs(previous - value) > 0.04f) pointer.Hand.Haptic(0.05f, 0.01f);
+        }
+
+        // A fingertip pushed into the track sets the value, and drags it until the finger is pulled back out.
+        public override void OnPoke(Vector3 point) => SetFromPoint(point);
+        public override void OnPokeHeld(Vector3 point) => SetFromPoint(point);
+
+        private void SetFromPoint(Vector3 point)
+        {
+            float x = transform.InverseTransformPoint(point).x;
+            float next = Mathf.Clamp01((x + width * 0.5f) / width);
+            if (!Mathf.Approximately(next, value)) SetValue(next);
         }
 
         protected override void Refresh()

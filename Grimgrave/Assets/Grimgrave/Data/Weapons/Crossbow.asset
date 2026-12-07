@@ -15,9 +15,9 @@ MonoBehaviour:
   type: 5
   displayName: Crossbow
   description: Point and pull the trigger. Reloads itself in ten seconds.
-  damage: 90
-  cooldown: 10
+  damage: 200
+  cooldown: 5
   range: 0
   projectileSpeed: 60
   aiRange: 20
-  aiDamagePerSecond: 9
+  aiDamagePerSecond: 30

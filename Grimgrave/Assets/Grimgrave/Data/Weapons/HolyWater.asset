@@ -15,9 +15,9 @@ MonoBehaviour:
   type: 4
   displayName: Holy Water
   description: Throw at enemies, or at your own feet to heal and recharge your teleport.
-  damage: 15
-  cooldown: 5
+  damage: 60
+  cooldown: 2
   range: 2.5
   projectileSpeed: 0
   aiRange: 8
-  aiDamagePerSecond: 6
+  aiDamagePerSecond: 20

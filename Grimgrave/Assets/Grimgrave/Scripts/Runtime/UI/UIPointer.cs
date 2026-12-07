@@ -31,6 +31,7 @@ namespace Grimgrave.UI
         private IPointerTarget hovered;
         private IPointerTarget pressed;
         private int mask;
+        private readonly RaycastHit[] hits = new RaycastHit[16];
 
         public HandRig Hand => hand;
         public bool HasHit { get; private set; }
@@ -53,9 +54,11 @@ namespace Grimgrave.UI
             pointer.line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.004f), new Keyframe(1f, 0.0015f));
             pointer.line.sharedMaterial = VisualFactory.Additive(new Color(1f, 0.75f, 0.4f, 0.55f));
             pointer.line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            pointer.line.gameObject.layer = 0;
+            // On the menu layer the laser is drawn by the menu overlay camera, over the world like the menus are,
+            // so it never vanishes into a table or a wall on its way to a button.
+            pointer.line.gameObject.layer = Layers.UI;
 
-            var dot = VisualFactory.CreateMesh("Cursor", ModelLibrary.UnitSphere(), null, VisualFactory.Additive(Palette.UIAccent));
+            var dot = VisualFactory.CreateMesh("Cursor", ModelLibrary.UnitSphere(), null, VisualFactory.Additive(Palette.UIAccent), Layers.UI);
             dot.transform.localScale = Vector3.one * 0.012f;
             pointer.cursor = dot.transform;
             return pointer;
@@ -68,7 +71,7 @@ namespace Grimgrave.UI
 
             var aim = hand.Aim;
             RaycastHit hit = default;
-            HasHit = !Suspended && Physics.Raycast(aim.position, aim.forward, out hit, MaxDistance, mask, QueryTriggerInteraction.Collide);
+            HasHit = !Suspended && Cast(aim, out hit);
             Hit = hit;
 
             IPointerTarget target = HasHit ? hit.collider.GetComponentInParent<IPointerTarget>() : null;
@@ -106,9 +109,38 @@ namespace Grimgrave.UI
             UpdateVisuals(aim, hit);
         }
 
+        /// <summary>
+        /// Menus come first: they are drawn over the world, so a button showing in front of the war table or a
+        /// map piece must not be blocked by it. Only when the ray finds no widget does it look at other layers.
+        /// </summary>
+        private bool Cast(Transform aim, out RaycastHit hit)
+        {
+            int uiMask = mask & (1 << Layers.UI);
+            if (uiMask != 0 && CastNearestTarget(aim, uiMask, out hit)) return true;
+            int otherMask = mask & ~uiMask;
+            hit = default;
+            return otherMask != 0 && Physics.Raycast(aim.position, aim.forward, out hit, MaxDistance, otherMask, QueryTriggerInteraction.Collide);
+        }
+
+        /// <summary>The nearest hit that belongs to something pressable (overlapping menus can't block each other).</summary>
+        private bool CastNearestTarget(Transform aim, int layerMask, out RaycastHit best)
+        {
+            best = default;
+            int count = Physics.RaycastNonAlloc(aim.position, aim.forward, hits, MaxDistance, layerMask, QueryTriggerInteraction.Collide);
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                if (hits[i].distance >= bestDistance || hits[i].collider.GetComponentInParent<IPointerTarget>() == null) continue;
+                bestDistance = hits[i].distance;
+                best = hits[i];
+            }
+            return bestDistance < float.MaxValue;
+        }
+
         private void UpdateVisuals(Transform aim, RaycastHit hit)
         {
-            bool visible = !Suspended && (HasHit || AlwaysVisible);
+            // A press can switch this pointer off part-way through Update (e.g. pressing Resume): stay hidden then.
+            bool visible = isActiveAndEnabled && hand.gameObject.activeInHierarchy && !Suspended && (HasHit || AlwaysVisible);
             line.enabled = visible;
             cursor.gameObject.SetActive(visible && HasHit);
             if (!visible) return;

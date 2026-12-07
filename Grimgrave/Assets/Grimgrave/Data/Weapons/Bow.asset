@@ -15,9 +15,9 @@ MonoBehaviour:
   type: 1
   displayName: Bow
   description: Pinch the string with your other trigger, draw back and let go.
-  damage: 18
+  damage: 70
   cooldown: 0.3
   range: 0
   projectileSpeed: 48
   aiRange: 15
-  aiDamagePerSecond: 15
+  aiDamagePerSecond: 50

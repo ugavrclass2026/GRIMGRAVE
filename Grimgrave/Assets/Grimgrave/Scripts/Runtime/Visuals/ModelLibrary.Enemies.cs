@@ -73,11 +73,7 @@ namespace Grimgrave.Visuals
                     });
                     break;
                 case EnemyType.GigaShambler:
-                    Humanoid(model, type, new HumanoidStyle
-                    {
-                        Scale = 2.2f, Skin = new Color(0.33f, 0.38f, 0.3f), Cloth = new Color(0.2f, 0.15f, 0.14f),
-                        Eyes = Palette.Ember, Hunch = 22f, ReachForward = true, Bloated = true
-                    });
+                    Giga(model);
                     break;
                 case EnemyType.Hollow:
                     Humanoid(model, type, new HumanoidStyle
@@ -116,7 +112,6 @@ namespace Grimgrave.Visuals
             public Color Eyes;
             public float Hunch;
             public bool ReachForward;
-            public bool Bloated;
             public bool Armored;
         }
 
@@ -141,13 +136,7 @@ namespace Grimgrave.Visuals
             {
                 b.Box(new Vector3(0, 0.08f * k, 0), new Vector3(0.36f, 0.22f, 0.22f) * k, s.Cloth);
                 b.Push(new Vector3(0, 0.12f * k, 0), Quaternion.Euler(s.Hunch, 0, 0));
-                if (s.Bloated)
-                {
-                    b.Sphere(new Vector3(0, 0.3f * k, 0.06f * k), new Vector3(0.32f, 0.33f, 0.3f) * k, 4, 7, s.Skin);
-                    for (int i = 0; i < 3; i++)
-                        b.Box(new Vector3(0, (0.42f + i * 0.08f) * k, 0.3f * k), new Vector3(0.3f, 0.025f, 0.05f) * k, Palette.Bone);
-                }
-                else if (s.Armored)
+                if (s.Armored)
                 {
                     b.Box(new Vector3(0, 0.3f * k, 0), new Vector3(0.46f, 0.52f, 0.28f) * k, s.Skin);
                     b.Box(new Vector3(0, 0.36f * k, 0.13f * k), new Vector3(0.3f, 0.32f, 0.06f) * k, Palette.StoneLight * 0.8f);
@@ -202,6 +191,96 @@ namespace Grimgrave.Visuals
                             b.Box(hand + new Vector3(0, -0.05f, 0.65f) * k, new Vector3(0.07f, 0.03f, 1.1f) * k, Palette.StoneLight);
                         }
                     }
+                });
+            }
+        }
+
+        /// <summary>
+        /// The giga shambler: a hunched, gut-heavy brute on stumpy legs, with a spiked hump, a small tusked head
+        /// sunk between its shoulders and long arms whose shackled fists nearly drag on the ground.
+        /// </summary>
+        private static void Giga(EnemyModel model)
+        {
+            const float k = 1.55f;
+            const float hunch = 30f;
+            float hip = 1.02f * k;
+            Color skin = new Color(0.33f, 0.38f, 0.3f);
+            Color dark = skin * 0.72f;
+            Color rot = new Color(0.3f, 0.16f, 0.13f);
+            Color cloth = new Color(0.2f, 0.15f, 0.14f);
+
+            // Where a point on the hunched upper body (relative to the waist) ends up in model space.
+            Quaternion lean = Quaternion.Euler(hunch, 0, 0);
+            Vector3 Upper(Vector3 local) => new Vector3(0, hip + 0.15f * k, 0) + lean * (local * k);
+
+            foreach (float side in new[] { -1f, 1f })
+            {
+                AddPart(model, "GigaShambler.Leg", new Vector3(side * 0.36f * k, hip, 0), side < 0 ? PartRole.LegLeft : PartRole.LegRight, b =>
+                {
+                    Vector3 knee = new Vector3(side * 0.03f, -0.5f, 0.12f) * k;
+                    Vector3 ankle = new Vector3(0, -0.94f, 0.02f) * k;
+                    b.Beam(Vector3.zero, knee, 0.23f * k, 0.18f * k, 7, skin);
+                    b.Sphere(knee, Vector3.one * 0.18f * k, 3, 6, skin);
+                    b.Beam(knee, ankle, 0.18f * k, 0.14f * k, 7, dark);
+                    b.Box(new Vector3(0, -0.97f * k, 0.1f * k), new Vector3(0.32f, 0.12f, 0.44f) * k, dark * 0.85f);
+                    for (int toe = -1; toe <= 1; toe++)
+                        b.Box(new Vector3(toe * 0.09f * k, -0.99f * k, 0.32f * k), new Vector3(0.07f, 0.06f, 0.06f) * k, Palette.Bone * 0.8f);
+                });
+            }
+
+            AddPart(model, "GigaShambler.Body", new Vector3(0, hip, 0), PartRole.Body, b =>
+            {
+                // Waist: a rag loincloth under an iron belt.
+                b.Box(new Vector3(0, 0.08f * k, 0), new Vector3(0.8f, 0.3f, 0.52f) * k, cloth);
+                b.Box(new Vector3(0, -0.12f * k, 0.22f * k), new Vector3(0.42f, 0.3f, 0.06f) * k, Quaternion.Euler(-8, 0, 0), cloth * 0.85f);
+                b.Box(new Vector3(0, 0.2f * k, 0), new Vector3(0.84f, 0.08f, 0.56f) * k, Palette.Iron);
+
+                b.Push(new Vector3(0, 0.15f * k, 0), lean);
+                // Gut, chest and shoulders overlap into one heavy mass, with a hump behind.
+                b.Sphere(new Vector3(0, 0.36f, 0.14f) * k, new Vector3(0.6f, 0.5f, 0.52f) * k, 5, 9, skin);
+                b.Sphere(new Vector3(0, 0.84f, 0.02f) * k, new Vector3(0.8f, 0.42f, 0.5f) * k, 5, 9, skin);
+                b.Sphere(new Vector3(0, 0.95f, -0.24f) * k, new Vector3(0.5f, 0.36f, 0.36f) * k, 4, 8, dark);
+                // A festering wound bulging from the gut.
+                b.Sphere(new Vector3(0.18f, 0.42f, 0.58f) * k, new Vector3(0.2f, 0.16f, 0.12f) * k, 3, 7, rot);
+                b.Sphere(new Vector3(0.2f, 0.43f, 0.66f) * k, new Vector3(0.07f, 0.05f, 0.05f) * k, 2, 6, Palette.Crimson, 0.6f);
+                // Bone spikes bursting from the hump.
+                for (int i = -1; i <= 1; i++)
+                {
+                    b.Push(new Vector3(i * 0.2f, 1.08f - Mathf.Abs(i) * 0.06f, -0.3f) * k, Quaternion.Euler(-55f, i * 18f, i * -14f));
+                    b.Cone(Vector3.zero, 0.07f * k, (0.34f - Mathf.Abs(i) * 0.08f) * k, 5, Palette.Bone);
+                    b.Pop();
+                }
+                b.Pop();
+            });
+
+            AddPart(model, "GigaShambler.Head", Upper(new Vector3(0, 0.98f, 0.6f)), PartRole.Head, b =>
+            {
+                b.Sphere(Vector3.zero, new Vector3(0.2f, 0.2f, 0.22f) * k, 4, 8, skin);
+                b.Box(new Vector3(0, 0.08f, 0.15f) * k, new Vector3(0.34f, 0.07f, 0.12f) * k, dark);
+                b.Box(new Vector3(0, -0.14f, 0.07f) * k, new Vector3(0.34f, 0.14f, 0.3f) * k, Quaternion.Euler(10, 0, 0), dark);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    b.Box(new Vector3(side * 0.08f, 0.03f, 0.2f) * k, new Vector3(0.075f, 0.05f, 0.03f) * k, Palette.Ember, 3.5f);
+                    b.Cone(new Vector3(side * 0.12f, -0.08f, 0.2f) * k, 0.03f * k, 0.11f * k, 4, Palette.Bone);
+                }
+            });
+
+            foreach (float side in new[] { -1f, 1f })
+            {
+                PartRole role = side < 0 ? PartRole.ArmLeft : PartRole.ArmRight;
+                AddPart(model, "GigaShambler.Arm", Upper(new Vector3(side * 0.7f, 0.86f, 0.05f)), role, b =>
+                {
+                    Vector3 elbow = new Vector3(side * 0.1f, -0.72f, 0.06f) * k;
+                    Vector3 wrist = new Vector3(side * 0.04f, -1.36f, 0.26f) * k;
+                    Vector3 fist = new Vector3(side * 0.03f, -1.52f, 0.3f) * k;
+                    b.Sphere(Vector3.zero, new Vector3(0.27f, 0.25f, 0.27f) * k, 4, 7, skin);
+                    b.Beam(Vector3.zero, elbow, 0.2f * k, 0.15f * k, 7, skin);
+                    b.Sphere(elbow, Vector3.one * 0.15f * k, 3, 6, skin);
+                    b.Beam(elbow, wrist, 0.17f * k, 0.14f * k, 7, skin);
+                    b.Torus(Vector3.Lerp(elbow, wrist, 0.82f), 0.16f * k, 0.04f * k, 10, 4, Palette.Iron);
+                    b.Sphere(fist, new Vector3(0.22f, 0.19f, 0.23f) * k, 4, 7, dark);
+                    for (int knuckle = -1; knuckle <= 1; knuckle++)
+                        b.Box(fist + new Vector3(knuckle * 0.09f, -0.04f, 0.17f) * k, new Vector3(0.08f, 0.08f, 0.08f) * k, dark * 0.85f);
                 });
             }
         }

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Grimgrave.Runtime::Grimgrave.Core.TowerDefinition
   type: 5
   displayName: Barrack
-  description: Another place for the trooper to change weapons.
+  description: Another place for the keeper to change weapons.
   cost: 50
   range: 0
   damage: 0
@@ -24,9 +24,9 @@ MonoBehaviour:
   buildTime: 6
   upgradeA:
     displayName: Sharper Weapons
-    description: The trooper's weapons deal more damage.
+    description: The keeper's weapons deal more damage.
   upgradeB:
     displayName: Bigger Pockets
-    description: The trooper can carry one more weapon.
+    description: The keeper can carry one more weapon.
   grantsWeapon: 0
   weapon: 0

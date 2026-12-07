@@ -15,9 +15,9 @@ MonoBehaviour:
   type: 0
   displayName: Sword
   description: Swing it at enemies.
-  damage: 30
+  damage: 18
   cooldown: 0.45
   range: 1
   projectileSpeed: 0
   aiRange: 2
-  aiDamagePerSecond: 35
+  aiDamagePerSecond: 15

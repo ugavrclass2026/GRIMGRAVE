@@ -16,15 +16,15 @@ MonoBehaviour:
   displayName: Executor
   description: Fires enormous stakes at the toughest enemy in range.
   cost: 250
-  range: 10
+  range: 14
   damage: 150
-  attacksPerSecond: 0.25
+  attacksPerSecond: 0.5
   maxHealth: 300
   footprintRadius: 1.8
   buildTime: 6
   upgradeA:
     displayName: Finisher
-    description: Fires half as often, but every stake kills outright.
+    description: Fires much slower, but every stake kills outright.
   upgradeB:
     displayName: Piercer
     description: Less damage, but stakes pass through up to two more enemies.

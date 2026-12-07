@@ -253,7 +253,7 @@ namespace Grimgrave.Towers
             var trooper = Game.Trooper;
             if (trooper != null && !trooper.IsDead && FieldLayout.FlatDistance(position, trooper.Position) < radius + 0.8f)
             {
-                reason = "The trooper is standing there";
+                reason = "The keeper is standing there";
                 return false;
             }
             reason = null;

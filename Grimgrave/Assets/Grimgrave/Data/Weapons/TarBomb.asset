@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Tar Bomb
   description: Hold the trigger to draw a bomb, throw it and let go.
   damage: 0
-  cooldown: 3
+  cooldown: 2
   range: 2.5
   projectileSpeed: 0
   aiRange: 8

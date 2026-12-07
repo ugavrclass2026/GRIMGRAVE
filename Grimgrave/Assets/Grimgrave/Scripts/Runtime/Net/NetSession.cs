@@ -322,7 +322,7 @@ namespace Grimgrave.Net
             return "Starting...";
         }
 
-        private static string Name(PlayerRole role) => role == PlayerRole.Commander ? "Commander" : "Trooper";
+        private static string Name(PlayerRole role) => role == PlayerRole.Commander ? "Watcher" : "Keeper";
         private static PlayerRole Other(PlayerRole role) => role == PlayerRole.Commander ? PlayerRole.Trooper : PlayerRole.Commander;
 
         private void TryStart()

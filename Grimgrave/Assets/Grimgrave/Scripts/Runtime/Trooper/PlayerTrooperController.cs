@@ -28,7 +28,6 @@ namespace Grimgrave.Trooper
         private WeaponType? equippedType;
         private TeleportController teleport;
         private ScreenOverlay overlay;
-        private WristHud hud;
         private SettingsMenu settings;
         private StartScreen startScreen;
         private bool startScreenShown;
@@ -38,6 +37,7 @@ namespace Grimgrave.Trooper
         private TextMeshPro deathText;
         private GameObject holsterModel;
         private WeaponType? holsterModelType;
+        private readonly Dictionary<WeaponType, Weapon> weapons = new Dictionary<WeaponType, Weapon>();
         private readonly List<WeaponRack> racks = new List<WeaponRack>();
         private readonly Dictionary<TowerSite, WeaponRack> barrackRacks = new Dictionary<TowerSite, WeaponRack>();
         private bool snapLatched;
@@ -54,7 +54,7 @@ namespace Grimgrave.Trooper
         {
             int mask = ~((1 << Layers.Commander) | (1 << Layers.Interactable));
             var spawn = FieldLayout.TrooperSpawn;
-            var rig = XRRig.Create("Trooper Rig", spawn.position, spawn.rotation.eulerAngles.y, mask, false);
+            var rig = XRRig.Create("Trooper Rig", spawn.position, spawn.rotation.eulerAngles.y, mask, false, handTracking: false);
             var controller = rig.gameObject.AddComponent<PlayerTrooperController>();
             controller.Build(rig, unit);
             return controller;
@@ -71,7 +71,6 @@ namespace Grimgrave.Trooper
             teleport = gameObject.AddComponent<TeleportController>();
             teleport.Initialize(rig, unit, overlay);
             teleport.Hand = OffHand;
-            hud = WristHud.Create(OffHand);
 
             leftPointer = UIPointer.Attach(rig.Left, 1 << Layers.UI);
             rightPointer = UIPointer.Attach(rig.Right, 1 << Layers.UI);
@@ -100,6 +99,7 @@ namespace Grimgrave.Trooper
             racks.Add(WeaponRack.Create(transform.parent, FieldLayout.Armory.position, FieldLayout.Armory.rotation));
             Game.Towers.SiteChanged += RefreshBarrackRacks;
 
+            BuildWeapons();
             Equip();
             SoundPlayer.CreateLoop(SoundId.Wind, rig.Head, 0.35f, 1f, 1f, false).Play();
             gameObject.AddComponent<Soundscape>();
@@ -234,12 +234,44 @@ namespace Grimgrave.Trooper
 
         // ---- Weapons and hands ------------------------------------------------------------------
 
+        /// <summary>Builds every weapon up front, hidden, so a swap never stalls the frame.</summary>
+        private void BuildWeapons()
+        {
+            foreach (WeaponType type in System.Enum.GetValues(typeof(WeaponType)))
+            {
+                var built = Weapon.Create(type, WeaponHand, OffHand);
+                built.gameObject.SetActive(false);
+                weapons[type] = built;
+            }
+        }
+
+        private void DiscardWeapons()
+        {
+            foreach (var built in weapons.Values)
+                if (built != null) Destroy(built.gameObject);
+            weapons.Clear();
+            weapon = null;
+            equippedType = null;
+        }
+
         private void Equip()
         {
             var type = unit.Arsenal.Active;
             if (weapon != null && equippedType == type) return;
-            if (weapon != null) Destroy(weapon.gameObject);
-            weapon = Weapon.Create(type, WeaponHand, OffHand);
+            if (weapon != null)
+            {
+                weapon.Suspend();
+                weapon.gameObject.SetActive(false);
+            }
+            bool swapping = equippedType.HasValue;
+            if (!weapons.TryGetValue(type, out weapon) || weapon == null)
+            {
+                weapon = Weapon.Create(type, WeaponHand, OffHand);
+                weapons[type] = weapon;
+            }
+            weapon.gameObject.SetActive(true);
+            weapon.OnDrawn();
+            if (swapping) SoundPlayer.PlayAt(SoundId.WeaponEquip, WeaponHand.Grip.position, 0.6f);
             equippedType = type;
             WeaponHand.SetModelVisible(type != WeaponType.Sword && type != WeaponType.Bow && type != WeaponType.TarBomb && type != WeaponType.HolyWater);
             OffHand.SetModelVisible(true);
@@ -249,11 +281,9 @@ namespace Grimgrave.Trooper
         {
             if (leftHanded == GameSettings.LeftHanded) return;
             leftHanded = GameSettings.LeftHanded;
-            hud.Attach(OffHand);
             teleport.Hand = OffHand;
-            if (weapon != null) Destroy(weapon.gameObject);
-            weapon = null;
-            equippedType = null;
+            DiscardWeapons();
+            BuildWeapons();
             Equip();
         }
 
@@ -282,7 +312,9 @@ namespace Grimgrave.Trooper
             if (!startScreenShown && !Game.Manager.HasStarted && Game.IsRunning && Time.timeSinceLevelLoad > 0.7f)
             {
                 startScreenShown = true;
-                startScreen = StartScreen.Create(rig, DescribeStart, CanStart, Game.Manager.StartMatch, settings.Open);
+                startScreen = StartScreen.Create(rig, DescribeStart, CanStart, Game.Manager.StartMatch, settings.Open, -0.27f);
+                startScreen.AddSidePanel("CONTROLS", DescribeControls);
+                startScreen.HideWhen = () => settings.IsOpen;
                 SetPointersActive(true);
             }
             else if (startScreenShown && startScreen == null && leftPointer.enabled && !settings.IsOpen)
@@ -299,15 +331,31 @@ namespace Grimgrave.Trooper
             string text;
             if (!Net.NetSession.InMatch)
             {
-                text = StartScreen.Line(true, "The AI Commander is at the war table");
+                text = StartScreen.Line(true, "The AI Watcher is at the war table");
             }
             else
             {
                 string status = string.IsNullOrEmpty(manager.CommanderStatus) ? "getting ready" : manager.CommanderStatus;
-                text = StartScreen.Line(true, "The Commander is at the war table") + "\n" +
-                       StartScreen.Line(manager.CommanderReady, manager.CommanderReady ? "The Commander is ready" : "Commander: " + status);
+                text = StartScreen.Line(true, "The Watcher is at the war table") + "\n" +
+                       StartScreen.Line(manager.CommanderReady, manager.CommanderReady ? "The Watcher is ready" : "Watcher: " + status);
             }
             return text + $"\n\nTake a look around and grab a weapon. Either player can press Start; the first wave comes {Game.Balance.firstWaveDelay:0} seconds later.";
+        }
+
+        private static string DescribeControls()
+        {
+            string weaponHand = GameSettings.LeftHanded ? "Left" : "Right";
+            string otherHand = GameSettings.LeftHanded ? "Right" : "Left";
+            const string key = "<color=#F2C060>";
+            return $"<b>{weaponHand} hand (weapon)</b>\n" +
+                   $"{key}Trigger</color>  use your weapon; swing the sword\n" +
+                   $"{key}Grip</color>  take a weapon from a rack, or swap with the one on your hip\n" +
+                   $"{key}Stick</color>  snap turn\n\n" +
+                   $"<b>{otherHand} hand</b>\n" +
+                   $"{key}Hold grip</color>  aim a blink, release to teleport\n" +
+                   $"{key}Trigger</color>  pull back the bow string\n\n" +
+                   $"{key}Menu button</color>  pause and settings\n\n" +
+                   "Stand inside a building's gold ring to build or repair it. Swap your weapon hand in Settings.";
         }
 
         private void SetPointersActive(bool active)

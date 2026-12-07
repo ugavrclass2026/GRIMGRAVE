@@ -13,6 +13,10 @@ namespace Grimgrave.Towers
     {
         private const float ArrowSpeed = 34f;
 
+        /// <summary>Several archer towers firing together make one volley sound, not a rattle of them.</summary>
+        private const float VolleySoundGap = 0.18f;
+        private static float lastVolleySound = -1f;
+
         public ArcherBehaviour(TowerSite site) : base(site) { }
 
         protected override bool TryAttack()
@@ -27,7 +31,11 @@ namespace Grimgrave.Towers
             float poisonFraction = Balance.poisonMaxHealthFraction;
 
             RaiseFired(target.HitCenter);
-            SoundPlayer.PlayField(SoundId.BowRelease, Position + Vector3.up * 5f, 0.45f);
+            if (Time.time - lastVolleySound > VolleySoundGap || Time.time < lastVolleySound)
+            {
+                lastVolleySound = Time.time;
+                SoundPlayer.PlayField(SoundId.BowRelease, Position + Vector3.up * 5f, 0.3f, Random.Range(0.92f, 1.08f));
+            }
             Projectile.Homing(ModelLibrary.Arrow(fire, poison), Muzzle(Vector3.up * 5f), target, ArrowSpeed, impact =>
             {
                 if (!(impact.Target is Enemy enemy)) return;

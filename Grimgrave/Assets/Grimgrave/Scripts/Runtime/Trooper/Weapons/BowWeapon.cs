@@ -108,7 +108,7 @@ namespace Grimgrave.Trooper.Weapons
                     }
                     SoundPlayer.PlayAt(SoundId.ArrowHit, impact.Point, 0.6f);
                 });
-            SoundPlayer.PlayAt(SoundId.BowRelease, start, 0.8f);
+            SoundPlayer.PlayAt(SoundId.BowRelease, start, 0.65f);
             Hand.Haptic(0.6f, 0.06f);
             OffHand.Haptic(0.4f, 0.04f);
         }

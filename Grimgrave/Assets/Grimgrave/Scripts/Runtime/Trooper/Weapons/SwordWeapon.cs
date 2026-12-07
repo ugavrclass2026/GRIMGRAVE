@@ -25,6 +25,12 @@ namespace Grimgrave.Trooper.Weapons
             previousTip = Tip;
         }
 
+        public override void OnDrawn()
+        {
+            previousTip = Tip; // no phantom swing from wherever the hand was while it was put away
+            recentlyHit.Clear();
+        }
+
         private Vector3 Tip => transform.TransformPoint(new Vector3(0, 0, ModelLibrary.SwordReach));
 
         public override void Tick(float deltaTime)

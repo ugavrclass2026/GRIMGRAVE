@@ -17,10 +17,10 @@ MonoBehaviour:
   description: Raises walls to other wall outposts in range. Walls share damage and
     take 40% less.
   cost: 50
-  range: 13
+  range: 14
   damage: 0
   attacksPerSecond: 0
-  maxHealth: 300
+  maxHealth: 400
   footprintRadius: 1.3
   buildTime: 6
   upgradeA:

@@ -196,6 +196,9 @@ namespace Grimgrave.Visuals
 
         public static Mesh UnitRing() => Cached("UnitRing", b => b.FlatRing(Vector3.zero, 0.92f, 1f, 48, Color.white));
 
+        /// <summary>A unit-radius ring only a few centimetres wide at the radii it's used at (range markers).</summary>
+        public static Mesh ThinRing() => Cached("ThinRing", b => b.FlatRing(Vector3.zero, 0.985f, 1f, 96, Color.white));
+
         public static Mesh UnitDisc() => Cached("UnitDisc", b => b.Disc(Vector3.zero, 1f, 32, Color.white));
 
         public static Mesh UnitQuad() => Cached("UnitQuad", b =>

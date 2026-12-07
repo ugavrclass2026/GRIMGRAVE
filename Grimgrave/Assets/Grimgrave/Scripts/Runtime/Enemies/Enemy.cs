@@ -93,7 +93,10 @@ namespace Grimgrave.Enemies
         {
             replicaTarget = position;
             replicaRotation = Quaternion.Euler(0f, yaw, 0f);
+            // The host does the damage; a drop in health is how this side learns the enemy was hit (map flashes).
+            bool hit = healthFraction < Health.Fraction - 0.002f;
             Health.SetFromNetwork(1f, Mathf.Max(0.001f, healthFraction));
+            if (hit) Damaged?.Invoke(this);
         }
 
         /// <summary>Online Commander only: the host reported this enemy dead.</summary>

@@ -88,6 +88,9 @@ namespace Grimgrave.Commander
             if (initialized) return;
             initialized = true;
             Map = MapView.Create(top);
+            // The ledgers are baked into the scene: make their text shrink to fit here, at runtime.
+            UIFactory.FitInto(intel, intel.rectTransform.sizeDelta);
+            UIFactory.FitInto(status, status.rectTransform.sizeDelta);
             ApplyHeight();
             GameSettings.Changed += ApplyHeight;
         }
@@ -120,7 +123,7 @@ namespace Grimgrave.Commander
             stand.transform.localScale = new Vector3(0.03f, 0.1f, 0.03f);
             UIFactory.Text(board, title, 0.024f, new Color(0.35f, 0.08f, 0.06f), new Vector3(0, 0.12f, 0), 0.28f, TextAlignmentOptions.Center, Layers.UI);
             var text = UIFactory.Text(board, "", 0.016f, new Color(0.15f, 0.1f, 0.07f), new Vector3(0, -0.02f, 0), 0.27f, TextAlignmentOptions.TopLeft, Layers.UI);
-            text.rectTransform.sizeDelta = new Vector2(0.27f, 0.22f);
+            UIFactory.FitInto(text, new Vector2(0.27f, 0.22f)); // long status (e.g. the hands-only controls) shrinks to fit
             return text;
         }
 
@@ -182,10 +185,12 @@ namespace Grimgrave.Commander
             builder.Clear();
             builder.Append($"Treasury: <b>{Game.Economy.Gold}</b> gold (+{Game.Economy.IncomePerSecond:0.#}/s)\n");
             builder.Append($"Chapel: {Mathf.CeilToInt(core.Health.Current)} / {Mathf.CeilToInt(core.Health.Max)}\n");
-            if (trooper.IsDead) builder.Append($"Trooper: <color=#8A1010>fallen</color>, rises in {Mathf.CeilToInt(trooper.RespawnRemaining)}s\n");
-            else builder.Append($"Trooper: {Mathf.CeilToInt(trooper.Health.Current)} health, {Game.Database.Get(trooper.Arsenal.Active).displayName}\n");
+            if (trooper.IsDead) builder.Append($"Keeper: <color=#8A1010>fallen</color>, rises in {Mathf.CeilToInt(trooper.RespawnRemaining)}s\n");
+            else builder.Append($"Keeper: {Mathf.CeilToInt(trooper.Health.Current)} health, {Game.Database.Get(trooper.Arsenal.Active).displayName}\n");
             builder.Append($"Waves held: {Game.Manager.WavesSurvived}   Slain: {Game.Manager.Kills}\n\n");
-            builder.Append("<size=85%>Trigger: orders, or ping the map\nGrip: lift and move a tower\nMenu: settings</size>");
+            builder.Append(GameSettings.PhysicalPieces
+                ? "<size=85%>Move a real piece: moves its tower\nPiece on the gold platform: its orders\nFingertip on a button: press it\nHold a fingertip on the map: ping\nSettings: the button on the left</size>"
+                : "<size=85%>Trigger: orders, or ping the map\nGrip: lift and move a tower\nMenu button: settings</size>");
             return builder.ToString();
         }
 

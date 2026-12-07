@@ -1,10 +1,10 @@
 """Grimgrave table tracker.
 
 Watches the real table with a webcam, finds the red tower pieces, and sends their positions to the
-Commander's game through the VelNet room the game already uses.
+Watcher's game through the VelNet room the game already uses.
 
 Coordinates: board centimetres with the origin at the centre of the four corner markers, +x to the
-Commander's right and +y away from them. The war map is 1:100, so one board centimetre is one metre on
+Watcher's right and +y away from them. The war map is 1:100, so one board centimetre is one metre on
 the battlefield: these numbers are sent to the game unchanged as field (x, z).
 
 Run:  python table_tracker.py --width 60 --depth 45      (marker centre-to-centre distances, in cm)
@@ -35,12 +35,12 @@ ROOM_NAME = "grimgrave-scarlet"
 MSG_PIECES = 9
 MSG_SITES = 10
 
-# The upgrade platform: a circle on the table to the Commander's right, outside the map. A piece set on it
+# The upgrade platform: a circle on the table to the Watcher's right, outside the map. A piece set on it
 # opens that building's tower / upgrade menu in the game. Same numbers as PhysicalBoard.cs.
-PLATFORM_CENTER = (40.0, 0.0)
+PLATFORM_CENTER = (36.0, -12.0)
 PLATFORM_RADIUS = 6.0
 
-# Marker ids: 0 far-left, 1 far-right, 2 near-right, 3 near-left (as seen from the Commander's seat).
+# Marker ids: 0 far-left, 1 far-right, 2 near-right, 3 near-left (as seen from the Watcher's seat).
 MARKER_NAMES = {0: "far-left", 1: "far-right", 2: "near-right", 3: "near-left"}
 
 DEFAULTS = {
@@ -192,7 +192,7 @@ class Tracker:
         self.pieces = []            # board (x, y) of each piece found this frame
         self.blobs = []             # image centroids, for drawing
         self.markers_seen = {}
-        self.game_sites = None      # [(x, y, status)] from the Commander's game
+        self.game_sites = None      # [(x, y, status)] from the Watcher's game
         self.game_sites_time = 0.0
         self.game_setup = False     # the game is waiting for all ten pieces to be stood on the board
         self.marker_corners = ()
@@ -367,7 +367,7 @@ class Tracker:
         if self.is_clicking:
             names = ["NEAR-LEFT", "NEAR-RIGHT", "FAR-RIGHT", "FAR-LEFT"]
             done = len([p for p in self.clicking if p is not None])
-            text = f"Click the {names[done]} corner of your rectangle (as seen from the Commander's seat)"
+            text = f"Click the {names[done]} corner of your rectangle (as seen from the Watcher's seat)"
             cv2.putText(view, text, (10, view.shape[0] - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 5, cv2.LINE_AA)
             cv2.putText(view, text, (10, view.shape[0] - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.7, YELLOW, 2, cv2.LINE_AA)
 
@@ -384,7 +384,7 @@ class Tracker:
         return [(x, y, 0) for x, y in DEFAULT_SITES]
 
     def draw_map(self, height):
-        """A top-down view of the board as the tracker understands it (Commander's seat at the bottom)."""
+        """A top-down view of the board as the tracker understands it (Watcher's seat at the bottom)."""
         size = height
         panel = np.full((size, size, 3), 30, np.uint8)
         scale = size / 85.0  # 85 cm across: the map and the upgrade platform to its right
@@ -404,7 +404,7 @@ class Tracker:
             cv2.circle(panel, to_px(x, y), int(1.6 * scale), site_colour(status), 1, cv2.LINE_AA)
         for x, y in self.pieces:
             cv2.circle(panel, to_px(x, y), int(1.27 * scale), (40, 40, 230), -1, cv2.LINE_AA)
-        cv2.putText(panel, "Commander", (to_px(0, 0)[0] - 45, size - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, GREY, 1, cv2.LINE_AA)
+        cv2.putText(panel, "Watcher", (to_px(0, 0)[0] - 45, size - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, GREY, 1, cv2.LINE_AA)
         return panel
 
     def status_lines(self):

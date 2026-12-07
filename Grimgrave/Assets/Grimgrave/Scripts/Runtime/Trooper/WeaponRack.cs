@@ -58,6 +58,8 @@ namespace Grimgrave.Trooper
                 var label = UIFactory.Text(transform, Game.Database.Get(type).displayName, 0.045f, Palette.UIText,
                     new Vector3(anchor.localPosition.x, 0.32f, 0.2f), 0.32f, TextAlignmentOptions.Center, Layers.Field);
                 label.transform.localRotation = Quaternion.Euler(0, 180f, 0);
+                UIFactory.FitInto(label, new Vector2(0.3f, 0.06f));
+                label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
                 slots.Add(new Slot { Type = type, Anchor = anchor, Lit = lit, Locked = dark, Label = label });
             }
         }

@@ -31,7 +31,7 @@ namespace Grimgrave.Net
 
         private void HandlePartnerLeft()
         {
-            Debug.Log("[Grimgrave] The Trooper left the match.");
+            Debug.Log("[Grimgrave] The Keeper left the match.");
             GameSession.ReturnToMenu();
         }
     }

@@ -141,7 +141,7 @@ namespace Grimgrave.Enemies
                 case EnemyType.Gargoyle: AnimateGargoyle(dt); break;
                 case EnemyType.Spider: AnimateSpider(dt); break;
                 case EnemyType.Hollow: AnimateWalker(dt, 0.45f, 0f, 1f); break;
-                case EnemyType.GigaShambler: AnimateWalker(dt, 1.1f, gait.Limp * 0.6f, 0.55f); break;
+                case EnemyType.GigaShambler: AnimateGiga(dt); break;
                 default: AnimateWalker(dt, 1f, gait.Limp, 1f); break;
             }
         }
@@ -250,6 +250,73 @@ namespace Grimgrave.Enemies
                     SoundPlayer.PlayField(SoundId.HollowClank, transform.position, 0.12f, Random.Range(0.8f, 1.1f));
                 lastStepSign = stepSign;
             }
+        }
+
+        // ---- Giga shambler -----------------------------------------------------------------------
+
+        /// <summary>
+        /// A slow, ground-shaking stomp: the whole bulk rolls onto each planted leg, the long arms swing late
+        /// like dead weight, and an attack heaves both fists overhead to slam them down.
+        /// </summary>
+        private void AnimateGiga(float dt)
+        {
+            float speed = enemy.Velocity.magnitude;
+            phase += dt * (moving > 0.05f ? (1.6f + speed * 1.4f) * gait.Stride : 0.5f);
+            float s = Mathf.Sin(phase);
+            float c = Mathf.Cos(phase);
+            float lunge = Lunge;
+            // Sharp at each footfall, so the body drops hard and then heaves back up.
+            float stomp = Mathf.Pow(1f - Mathf.Abs(s), 4f) * moving;
+
+            foreach (var part in parts)
+            {
+                switch (part.Role)
+                {
+                    case PartRole.LegLeft:
+                    case PartRole.LegRight:
+                    {
+                        float swing = (part.Role == PartRole.LegLeft ? s : -s) * 24f * moving;
+                        Pose(part, Quaternion.Euler(swing, 0f, part.Side * (4f + stomp * 3f)), 12f, dt);
+                        break;
+                    }
+                    case PartRole.Body:
+                    {
+                        float pitch = 4f + stomp * 6f + Noise(1f, 0.3f) * 2f + lunge * 14f;
+                        float roll = s * 9f * moving + Noise(2f, 0.25f) * 2f + bank * 0.15f;
+                        float yaw = c * 7f * moving;
+                        Pose(part, Quaternion.Euler(pitch, yaw, roll), 6f, dt);
+                        break;
+                    }
+                    case PartRole.Head:
+                    {
+                        float pitch = Noise(3f, 0.4f) * 8f - stomp * 6f - lunge * 18f;
+                        float yaw = Noise(4f, 0.2f) * 18f;
+                        float roll = -s * 6f * moving + Noise(5f, 0.3f) * 6f;
+                        Pose(part, Quaternion.Euler(pitch, yaw, roll), 4f, dt);
+                        break;
+                    }
+                    case PartRole.ArmLeft:
+                    case PartRole.ArmRight:
+                    {
+                        float swing = (part.Role == PartRole.ArmLeft ? -s : s) * 20f * moving;
+                        float pitch = swing + stomp * 8f + Noise(6f + part.Side, 0.5f) * 4f - lunge * 150f;
+                        float roll = part.Side * (6f + moving * 4f) - part.Side * lunge * 20f;
+                        Pose(part, Quaternion.Euler(pitch, 0f, roll), lunge > 0.01f ? 9f : 3.5f, dt);
+                        break;
+                    }
+                }
+            }
+
+            rig.localPosition = new Vector3(0f, -stomp * 0.14f + moving * 0.04f, 0f);
+
+            float stepSign = Mathf.Sign(s);
+            if (moving > 0.3f && stepSign != lastStepSign)
+            {
+                Vector3 foot = transform.position + transform.right * (0.56f * -stepSign) + transform.forward * 0.2f;
+                Effects.Burst(EffectKind.Dust, foot, 0.9f);
+                SoundPlayer.PlayField(SoundId.GigaStomp, foot, 0.5f, Random.Range(0.85f, 1.05f));
+            }
+            lastStepSign = stepSign;
         }
 
         // ---- Wraith -----------------------------------------------------------------------------

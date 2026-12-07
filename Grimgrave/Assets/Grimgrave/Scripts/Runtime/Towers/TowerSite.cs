@@ -82,9 +82,12 @@ namespace Grimgrave.Towers
 
         // ---- Commander orders -------------------------------------------------------------------
 
+        /// <summary>Orders wait for the match: nobody plays until both players are set up and Start is pressed.</summary>
+        private static bool MatchStarted => Game.Manager != null && Game.Manager.HasStarted;
+
         public bool TryOrder(TowerDefinition tower)
         {
-            if (State != SiteState.Ruin || !Game.Economy.TrySpend(tower.cost)) return false;
+            if (!MatchStarted || State != SiteState.Ruin || !Game.Economy.TrySpend(tower.cost)) return false;
             SendCommand(Net.NetCommands.Order(Index, tower.type));
             PendingDefinition = tower;
             State = SiteState.Ordered;
@@ -107,7 +110,7 @@ namespace Grimgrave.Towers
 
         public bool TryOrderUpgrade(UpgradePath path)
         {
-            if (!CanUpgrade || path == UpgradePath.None || !Game.Economy.TrySpend(Balance.upgradeCost)) return false;
+            if (!MatchStarted || !CanUpgrade || path == UpgradePath.None || !Game.Economy.TrySpend(Balance.upgradeCost)) return false;
             SendCommand(Net.NetCommands.Upgrade(Index, path));
             PendingUpgrade = path;
             Progress = 0f;
