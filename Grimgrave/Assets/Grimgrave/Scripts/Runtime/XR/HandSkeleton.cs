@@ -53,8 +53,9 @@ namespace Grimgrave.XR
         {
             var visual = new Visual { Rig = rig, Side = side };
             visual.Root = VisualFactory.CreateEmpty($"{side} Hand Skeleton", transform);
-            var bone = VisualFactory.Opaque(Palette.Bone * 0.9f);
-            var knuckle = VisualFactory.Opaque(Palette.Bone);
+            // Drawn over everything, menus included, so the fingertip stays visible while pressing a button.
+            var bone = VisualFactory.OnTop(VisualFactory.Opaque(Palette.Bone * 0.9f), 0);
+            var knuckle = VisualFactory.OnTop(VisualFactory.Opaque(Palette.Bone), 1);
             foreach (var chain in Chains)
             {
                 for (int i = 0; i < chain.Length; i++)

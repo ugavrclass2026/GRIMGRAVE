@@ -54,6 +54,24 @@ namespace Grimgrave.Visuals
             return material;
         }
 
+        private static readonly System.Collections.Generic.Dictionary<Material, Material> OnTopCache =
+            new System.Collections.Generic.Dictionary<Material, Material>();
+
+        /// <summary>
+        /// A copy of an unlit material that draws over everything, menus included (used for the tracked hands,
+        /// so a fingertip stays visible as it presses into a button). <paramref name="order"/> sorts such
+        /// materials among themselves.
+        /// </summary>
+        public static Material OnTop(Material source, int order = 0)
+        {
+            if (OnTopCache.TryGetValue(source, out var material) && material != null) return material;
+            material = new Material(source) { name = source.name + " (on top)" };
+            material.SetFloat("_ZTest", (float)UnityEngine.Rendering.CompareFunction.Always);
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Overlay + order;
+            OnTopCache[source] = material;
+            return material;
+        }
+
         public static Material Additive(Color color) => Tinted(Assets.unlitAdditive, color);
         public static Material Transparent(Color color) => Tinted(Assets.unlitTransparent, color);
         public static Material Opaque(Color color) => Tinted(Assets.unlitOpaque, color);

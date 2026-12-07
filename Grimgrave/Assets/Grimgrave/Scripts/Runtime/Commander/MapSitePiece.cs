@@ -14,6 +14,13 @@ namespace Grimgrave.Commander
     public sealed class MapSitePiece : MonoBehaviour, IPointerTarget
     {
         public const float PieceScale = 0.75f;
+        /// <summary>
+        /// With physical pieces the map pieces grow a little, so each is at least as wide as the real 1-inch
+        /// piece standing on it (ruins already are; most towers were narrower).
+        /// </summary>
+        public const float PhysicalScaleBoost = 1.2f;
+        private static float BodyScale => PieceScale * (GameSettings.PhysicalPieces ? PhysicalScaleBoost : 1f);
+        private bool wasPhysical;
 
         private GameObject body;
         private GameObject ghost;
@@ -62,8 +69,19 @@ namespace Grimgrave.Commander
             progressBar = WorldBar.Create(transform, Vector3.up * 9.5f, 4f, 0.5f, Palette.Holy, Layers.Commander);
 
             Site.Changed += _ => Rebuild();
+            wasPhysical = GameSettings.PhysicalPieces;
+            GameSettings.Changed += HandleSettingsChanged;
             Rebuild();
         }
+
+        private void HandleSettingsChanged()
+        {
+            if (wasPhysical == GameSettings.PhysicalPieces) return;
+            wasPhysical = GameSettings.PhysicalPieces;
+            Rebuild();
+        }
+
+        private void OnDestroy() => GameSettings.Changed -= HandleSettingsChanged;
 
         public void Rebuild()
         {
@@ -77,7 +95,7 @@ namespace Grimgrave.Commander
             Mesh mesh = Site.IsBuilt ? ModelLibrary.Tower(Site.Definition.type, Site.Upgrade).Body : ModelLibrary.Ruin(Site.RuinVariant);
             var tint = physicalProblem ? VisualFactory.Opaque(Palette.Invalid) : null;
             body = VisualFactory.CreateMesh("Body", mesh, transform, tint, Layers.Commander);
-            body.transform.localScale = Vector3.one * PieceScale;
+            body.transform.localScale = Vector3.one * BodyScale;
             AddTurret(body.transform);
 
             if (Site.State == SiteState.Ordered || (Site.IsBuilt && Site.PendingUpgrade != UpgradePath.None))
@@ -86,7 +104,7 @@ namespace Grimgrave.Commander
                     ? ModelLibrary.Tower(Site.PendingDefinition.type, UpgradePath.None)
                     : ModelLibrary.Tower(Site.Definition.type, Site.PendingUpgrade);
                 ghost = VisualFactory.CreateMesh("Order", pending.Body, transform, Effects.GhostMaterial, Layers.Commander);
-                ghost.transform.localScale = Vector3.one * PieceScale * 1.03f;
+                ghost.transform.localScale = Vector3.one * BodyScale * 1.03f;
             }
         }
 
@@ -141,7 +159,7 @@ namespace Grimgrave.Commander
             if (working)
                 progressBar.SetFraction(startingUp ? 1f - Site.StartupRemaining / Game.Balance.moveStartupTime : Site.Progress);
 
-            if (ghost != null) ghost.transform.localScale = Vector3.one * PieceScale * (1.03f + Mathf.Sin(Time.time * 4f) * 0.02f);
+            if (ghost != null) ghost.transform.localScale = Vector3.one * BodyScale * (1.03f + Mathf.Sin(Time.time * 4f) * 0.02f);
         }
 
         public void OnPointerEnter(UIPointer pointer) => hoverCount++;
