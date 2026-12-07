@@ -37,7 +37,7 @@ MSG_SITES = 10
 
 # The upgrade platform: a circle on the table to the Watcher's right, outside the map. A piece set on it
 # opens that building's tower / upgrade menu in the game. Same numbers as PhysicalBoard.cs.
-PLATFORM_CENTER = (36.0, -12.0)
+PLATFORM_CENTER = (36.0, 0.0)   # 36 cm right of the map centre, level with it
 PLATFORM_RADIUS = 6.0
 
 # Marker ids: 0 far-left, 1 far-right, 2 near-right, 3 near-left (as seen from the Watcher's seat).
@@ -233,6 +233,7 @@ class Tracker:
     def process(self, frame):
         h, w = frame.shape[:2]
         self.frame_width = w
+        self.frame_height = h
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         corners, ids, _ = self.detector.detectMarkers(gray)
         self.markers_seen = {}
@@ -407,6 +408,19 @@ class Tracker:
         cv2.putText(panel, "Watcher", (to_px(0, 0)[0] - 45, size - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, GREY, 1, cv2.LINE_AA)
         return panel
 
+    def platform_in_view(self):
+        """True when the whole upgrade platform is inside the camera picture."""
+        if not self.pose.ready:
+            return True  # nothing to say until the board is found
+        w, h = getattr(self, "frame_width", 0), getattr(self, "frame_height", 0)
+        px, py = PLATFORM_CENTER
+        r = PLATFORM_RADIUS
+        for x, y in ((px - r, py), (px + r, py), (px, py - r), (px, py + r)):
+            u, v = self.pose.board_to_image(x, y)
+            if not (0 <= u < w and 0 <= v < h):
+                return False
+        return True
+
     def status_lines(self):
         lines = []
         if self.net is None:
@@ -428,6 +442,8 @@ class Tracker:
             fov = math.degrees(2 * math.atan(self.frame_width / 2 / self.pose.focal)) if self.pose.focal else 0
             lines.append((f"Board found - camera {c[2]:.0f} cm above it, lens {fov:.0f} deg", GREEN))
         lines.append((f"Pieces: {len(self.pieces)}", WHITE))
+        if self.pose.ready and not self.platform_in_view():
+            lines.append(("Upgrade platform (gold ring) is out of the camera's view: aim the camera so it's in the picture", RED))
         live = self.game_sites is not None and time.time() - self.game_sites_time < 3
         if live and self.game_setup:
             on_map = sum(1 for x, y in self.pieces if not on_platform(x, y, 1.5))

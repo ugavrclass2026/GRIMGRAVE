@@ -30,8 +30,8 @@ namespace Grimgrave.Commander
     /// </summary>
     public sealed class PhysicalBoard : MonoBehaviour
     {
-        /// <summary>Centre of the upgrade platform: 36 cm right of the map's centre and 12 cm toward the seat, on the real table.</summary>
-        public static readonly Vector3 PlatformCenter = new Vector3(36f, 0f, -12f);
+        /// <summary>Centre of the upgrade platform: 36 cm right of the map's centre, level with it, on the real table.</summary>
+        public static readonly Vector3 PlatformCenter = new Vector3(36f, 0f, 0f);
         public const float PlatformRadius = 6f;
         public const int PieceCount = 10;
 

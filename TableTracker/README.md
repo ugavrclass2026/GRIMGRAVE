@@ -24,8 +24,8 @@ a building means touching a real piece.
 4. Put the long side left to right. The map is 60 cm across (1 cm on the board = 1 m in the game), and its
    centre is the centre of the four markers. The tracker looks for pieces up to 31 cm from that centre, so
    keep other red things out of that area.
-5. Tape the **upgrade platform** page with its cross **36 cm to the right** of the map's centre and
-   **12 cm toward the Watcher's seat**. It can hang off the edge of the poster board; it only needs to be flat
+5. Tape the **upgrade platform** page with its cross **36 cm to the right** of the map's centre, level
+   with it (not nearer or further from the Watcher). It can hang off the edge of the poster board; it only needs to be flat
    on the table and in the camera's view.
 
 ## Mount the camera
