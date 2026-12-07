@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Grimgrave.Core;
 using Grimgrave.Visuals;
 using UnityEngine;
 using UnityEngine.XR.Hands;
@@ -52,8 +53,10 @@ namespace Grimgrave.XR
         private Visual Build(HandRig rig, Handedness side)
         {
             var visual = new Visual { Rig = rig, Side = side };
-            visual.Root = VisualFactory.CreateEmpty($"{side} Hand Skeleton", transform);
-            // Drawn over everything, menus included, so the fingertip stays visible while pressing a button.
+            // Menus are drawn by the rig's menu overlay camera, after the world. The hands go on the same layer,
+            // drawn after the menus and over everything, so the fingertip stays visible while pressing a button.
+            // (They have no colliders, so pointers and finger presses never hit them.)
+            visual.Root = VisualFactory.CreateEmpty($"{side} Hand Skeleton", transform, Layers.UI);
             var bone = VisualFactory.OnTop(VisualFactory.Opaque(Palette.Bone * 0.9f), 0);
             var knuckle = VisualFactory.OnTop(VisualFactory.Opaque(Palette.Bone), 1);
             foreach (var chain in Chains)
@@ -65,12 +68,12 @@ namespace Grimgrave.XR
                     {
                         bool tip = id == XRHandJointID.ThumbTip || id == XRHandJointID.IndexTip || id == XRHandJointID.MiddleTip ||
                                    id == XRHandJointID.RingTip || id == XRHandJointID.LittleTip;
-                        var joint = VisualFactory.CreateMesh(id.ToString(), ModelLibrary.UnitSphere(), visual.Root.transform, knuckle);
+                        var joint = VisualFactory.CreateMesh(id.ToString(), ModelLibrary.UnitSphere(), visual.Root.transform, knuckle, Layers.UI);
                         joint.transform.localScale = Vector3.one * (tip ? TipSize : KnuckleSize);
                         visual.Joints[id] = joint.transform;
                     }
                     if (i == 0) continue;
-                    var rod = VisualFactory.CreateMesh($"{chain[i - 1]}-{id}", ModelLibrary.UnitRod(), visual.Root.transform, bone);
+                    var rod = VisualFactory.CreateMesh($"{chain[i - 1]}-{id}", ModelLibrary.UnitRod(), visual.Root.transform, bone, Layers.UI);
                     visual.Bones.Add((chain[i - 1], id, rod.transform));
                 }
             }

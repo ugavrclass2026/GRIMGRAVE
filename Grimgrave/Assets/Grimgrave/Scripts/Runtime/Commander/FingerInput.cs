@@ -86,7 +86,7 @@ namespace Grimgrave.Commander
         private Finger NewFinger(HandRig hand)
         {
             var dot = VisualFactory.CreateMesh("Fingertip", ModelLibrary.UnitSphere(), hand.Fingertip,
-                VisualFactory.OnTop(VisualFactory.Additive(Palette.Holy), 2), Layers.Commander); // over the hand and menus
+                VisualFactory.OnTop(VisualFactory.Additive(Palette.Holy), 2), Layers.UI); // drawn with the menus, over them
             dot.transform.localScale = Vector3.one * 0.012f;
             dot.SetActive(false);
             var ring = VisualFactory.CreateMesh("Ping Hold", ModelLibrary.UnitRing(), map.Content, VisualFactory.Additive(Palette.Spectral), Layers.Commander);
