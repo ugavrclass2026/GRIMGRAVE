@@ -8,7 +8,7 @@ Watcher's right and +y away from them. The war map is 1:100, so one board centim
 the battlefield: these numbers are sent to the game unchanged as field (x, z).
 
 Run:  python table_tracker.py --width 60 --depth 45      (marker centre-to-centre distances, in cm)
-Keys: q quit · t tuning sliders · m show the red mask · s save settings
+Keys: q quit · t tuning sliders · m show the red mask · s save settings · d piece coordinates
       c click four corners instead of using markers · x forget clicked corners
 """
 
@@ -64,6 +64,25 @@ DEFAULT_SITES = (
 )
 
 GREEN, RED, YELLOW, WHITE, GREY, CYAN = (80, 220, 80), (60, 60, 255), (40, 220, 255), (255, 255, 255), (150, 150, 150), (230, 200, 60)
+
+# The window is drawn at this height (pixels) and text is added afterwards, so it stays sharp when the
+# small webcam picture is enlarged to fill the screen.
+DISPLAY_HEIGHT = 840
+FONT = cv2.FONT_HERSHEY_DUPLEX
+STATUS_ROWS = 6        # the status bar keeps a fixed height so the window doesn't jump
+STATUS_ROW_HEIGHT = 30
+
+
+def put_label(img, text, org, scale, colour, thickness=1, background=(20, 20, 20), alpha=0.7, pad=5):
+    """Text on a dark, see-through box, so it reads over a bright table."""
+    (w, h), base = cv2.getTextSize(text, FONT, scale, thickness)
+    x = min(max(int(org[0]), pad), max(pad, img.shape[1] - w - pad))
+    y = min(max(int(org[1]), h + pad), img.shape[0] - base - pad)
+    x0, y0, x1, y1 = x - pad, y - h - pad, x + w + pad, y + base + pad
+    roi = img[max(y0, 0):y1, max(x0, 0):x1]
+    if roi.size:
+        roi[:] = (roi * (1 - alpha) + np.array(background) * alpha).astype(np.uint8)
+    cv2.putText(img, text, (x, y), FONT, scale, colour, thickness, cv2.LINE_AA)
 GOLD = (60, 190, 240)
 
 
@@ -197,6 +216,8 @@ class Tracker:
         self.game_setup = False     # the game is waiting for all ten pieces to be stood on the board
         self.marker_corners = ()
         self.clicking = []          # corners clicked so far during click calibration
+        self.show_details = False   # d: piece coordinates and camera height, for troubleshooting
+        self.display = None         # (scale, status bar height, picture width) of the last drawn window
         self.mask = None
         self.net = VelNetClient(SERVER[0], SERVER[1], APP_NAME, ROOM_NAME, self.on_message) if use_network else None
         self.last_send = 0.0
@@ -340,44 +361,61 @@ class Tracker:
 
     # ---- Drawing -----------------------------------------------------------------------------
 
-    def draw(self, frame, show_mask):
-        view = cv2.cvtColor(self.mask, cv2.COLOR_GRAY2BGR) if show_mask else frame.copy()
+    def draw(self, frame, show_mask, fps=0.0):
+        base = cv2.cvtColor(self.mask, cv2.COLOR_GRAY2BGR) if show_mask else frame
+        k = DISPLAY_HEIGHT / base.shape[0]
+        view = cv2.resize(base, None, fx=k, fy=k, interpolation=cv2.INTER_LINEAR)
+
+        def at(u, v):
+            return int(round(u * k)), int(round(v * k))
+
         if self.marker_corners:
-            cv2.aruco.drawDetectedMarkers(view, self.marker_corners)
+            cv2.aruco.drawDetectedMarkers(view, [np.asarray(c, np.float32) * np.float32(k) for c in self.marker_corners])
         for i, (u, v) in self.markers_seen.items():
-            cv2.putText(view, MARKER_NAMES[i], (int(u) - 30, int(v) - 25), cv2.FONT_HERSHEY_SIMPLEX, 0.5, CYAN, 1, cv2.LINE_AA)
+            name = MARKER_NAMES[i]
+            (w, h), _ = cv2.getTextSize(name, FONT, 0.6, 1)
+            x, y = at(u, v)
+            put_label(view, name, (x - w // 2, y + h // 2), 0.6, CYAN, alpha=0.8)  # centred on the marker
 
         if self.pose.ready:
             m = self.config["map_half_size_cm"] - 1
-            outline = np.array([self.pose.board_to_image(x, y) for x, y in ((-m, -m), (m, -m), (m, m), (-m, m))], np.int32)
+            outline = np.array([at(*self.pose.board_to_image(x, y)) for x, y in ((-m, -m), (m, -m), (m, m), (-m, m))], np.int32)
             cv2.polylines(view, [outline], True, GREY, 1, cv2.LINE_AA)
             px, py = PLATFORM_CENTER
-            ring = np.array([self.pose.board_to_image(px + PLATFORM_RADIUS * math.cos(a), py + PLATFORM_RADIUS * math.sin(a))
-                             for a in np.linspace(0, 2 * math.pi, 32, endpoint=False)], np.int32)
-            cv2.polylines(view, [ring], True, GOLD, 1, cv2.LINE_AA)
+            ring = np.array([at(*self.pose.board_to_image(px + PLATFORM_RADIUS * math.cos(a), py + PLATFORM_RADIUS * math.sin(a)))
+                             for a in np.linspace(0, 2 * math.pi, 48, endpoint=False)], np.int32)
+            cv2.polylines(view, [ring], True, GOLD, 2, cv2.LINE_AA)
             for x, y, status in self.sites():
-                u, v = self.pose.board_to_image(x, y)
-                cv2.circle(view, (u, v), 9, site_colour(status), 2, cv2.LINE_AA)
+                cv2.circle(view, at(*self.pose.board_to_image(x, y)), 14, site_colour(status), 2, cv2.LINE_AA)
             for (u, v), (x, y) in zip(self.blobs, self.pieces):
-                cv2.drawMarker(view, (int(u), int(v)), WHITE, cv2.MARKER_CROSS, 14, 2)
-                cv2.putText(view, f"{x:.1f},{y:.1f}", (int(u) + 8, int(v) - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.45, WHITE, 1, cv2.LINE_AA)
+                cv2.drawMarker(view, at(u, v), WHITE, cv2.MARKER_CROSS, 22, 2, cv2.LINE_AA)
+                if self.show_details:
+                    cu, cv_ = at(u, v)
+                    put_label(view, f"{x:.1f}, {y:.1f}", (cu + 14, cv_ - 12), 0.5, WHITE, pad=3)
 
         clicked = [p for p in self.clicking if p is not None] if self.is_clicking else list((self.clicked_corners() or {}).values())
         for (u, v) in clicked:
-            cv2.circle(view, (int(u), int(v)), 6, YELLOW, 2, cv2.LINE_AA)
+            cv2.circle(view, at(u, v), 9, YELLOW, 2, cv2.LINE_AA)
         if self.is_clicking:
             names = ["NEAR-LEFT", "NEAR-RIGHT", "FAR-RIGHT", "FAR-LEFT"]
             done = len([p for p in self.clicking if p is not None])
             text = f"Click the {names[done]} corner of your rectangle (as seen from the Watcher's seat)"
-            cv2.putText(view, text, (10, view.shape[0] - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 5, cv2.LINE_AA)
-            cv2.putText(view, text, (10, view.shape[0] - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.7, YELLOW, 2, cv2.LINE_AA)
+            put_label(view, text, (14, view.shape[0] - 20), 0.75, YELLOW)
 
         panel = self.draw_map(view.shape[0])
-        out = np.hstack([view, panel])
-        for row, (text, colour) in enumerate(self.status_lines()):
-            cv2.putText(out, text, (10, 24 + row * 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 4, cv2.LINE_AA)
-            cv2.putText(out, text, (10, 24 + row * 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, colour, 1, cv2.LINE_AA)
-        return out
+        picture = np.hstack([view, panel])
+
+        bar_height = 14 + STATUS_ROWS * STATUS_ROW_HEIGHT
+        bar = np.full((bar_height, picture.shape[1], 3), 24, np.uint8)
+        for row, (text, colour) in enumerate(self.status_lines()[:STATUS_ROWS]):
+            cv2.putText(bar, text, (14, 30 + row * STATUS_ROW_HEIGHT), FONT, 0.7, colour, 1, cv2.LINE_AA)
+        fps_text = f"{fps:.0f} fps"
+        (w, _), _ = cv2.getTextSize(fps_text, FONT, 0.6, 1)
+        cv2.putText(bar, fps_text, (bar.shape[1] - w - 14, 30), FONT, 0.6, GREY, 1, cv2.LINE_AA)
+
+        # Lets mouse clicks on the window be turned back into camera pixels.
+        self.display = (k, bar_height, view.shape[1])
+        return np.vstack([bar, picture])
 
     def sites(self):
         if self.game_sites is not None and time.time() - self.game_sites_time < 3:
@@ -388,24 +426,28 @@ class Tracker:
         """A top-down view of the board as the tracker understands it (Watcher's seat at the bottom)."""
         size = height
         panel = np.full((size, size, 3), 30, np.uint8)
-        scale = size / 85.0  # 85 cm across: the map and the upgrade platform to its right
+        scale = size / 95.0  # 95 cm across: the map, its corner markers and the upgrade platform to its right
 
         def to_px(x, y):
-            return int((x + 35) * scale), int(size / 2 - y * scale)
+            return int((x + 40) * scale), int(size / 2 - y * scale)
 
-        cv2.rectangle(panel, to_px(-30, 30), to_px(30, -30), (60, 60, 60), 1)
+        def centred_text(text, centre_x, y, scale, colour):
+            (w, _), _ = cv2.getTextSize(text, FONT, scale, 1)
+            cv2.putText(panel, text, (int(centre_x - w / 2), int(y)), FONT, scale, colour, 1, cv2.LINE_AA)
+
+        cv2.rectangle(panel, to_px(-30, 30), to_px(30, -30), (70, 70, 70), 1)
         cv2.circle(panel, to_px(0, 0), int(3 * scale), GREY, 1, cv2.LINE_AA)
-        cv2.circle(panel, to_px(*PLATFORM_CENTER), int(PLATFORM_RADIUS * scale), GOLD, 1, cv2.LINE_AA)
-        lx, ly = to_px(PLATFORM_CENTER[0] - 5, PLATFORM_CENTER[1] - PLATFORM_RADIUS - 3)
-        cv2.putText(panel, "upgrade", (lx, ly), cv2.FONT_HERSHEY_SIMPLEX, 0.4, GOLD, 1, cv2.LINE_AA)
+        cv2.circle(panel, to_px(*PLATFORM_CENTER), int(PLATFORM_RADIUS * scale), GOLD, 2, cv2.LINE_AA)
+        lx, ly = to_px(PLATFORM_CENTER[0], PLATFORM_CENTER[1] - PLATFORM_RADIUS - 4)
+        centred_text("upgrade", lx, ly, 0.6, GOLD)
         for i, (x, y) in self.pose.marker_board_points().items():
             colour = CYAN if i in self.markers_seen else GREY
-            cv2.rectangle(panel, to_px(x - 2, y + 2), to_px(x + 2, y - 2), colour, 1)
+            cv2.rectangle(panel, to_px(x - 2, y + 2), to_px(x + 2, y - 2), colour, 2)
         for x, y, status in self.sites():
-            cv2.circle(panel, to_px(x, y), int(1.6 * scale), site_colour(status), 1, cv2.LINE_AA)
+            cv2.circle(panel, to_px(x, y), int(1.6 * scale), site_colour(status), 2, cv2.LINE_AA)
         for x, y in self.pieces:
             cv2.circle(panel, to_px(x, y), int(1.27 * scale), (40, 40, 230), -1, cv2.LINE_AA)
-        cv2.putText(panel, "Watcher", (to_px(0, 0)[0] - 45, size - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, GREY, 1, cv2.LINE_AA)
+        centred_text("Watcher", to_px(0, 0)[0], size - 14, 0.7, GREY)
         return panel
 
     def platform_in_view(self):
@@ -428,7 +470,8 @@ class Tracker:
         else:
             n = len(self.net.others)
             ok = self.net.in_room
-            lines.append((f"{self.net.status}" + (f" - {n} game(s) in the room" if ok else ""), GREEN if ok and n else YELLOW))
+            text = f"Connected - {n} game{'' if n == 1 else 's'} in the room" if ok else self.net.status
+            lines.append((text, GREEN if ok and n else YELLOW))
         missing = [MARKER_NAMES[i] for i in range(4) if i not in self.markers_seen]
         if not self.pose.ready:
             lines.append(("Show all four corner markers, or press C to click four corners instead", RED))
@@ -440,16 +483,17 @@ class Tracker:
         else:
             c = self.pose.camera
             fov = math.degrees(2 * math.atan(self.frame_width / 2 / self.pose.focal)) if self.pose.focal else 0
-            lines.append((f"Board found - camera {c[2]:.0f} cm above it, lens {fov:.0f} deg", GREEN))
+            detail = f" (camera {c[2]:.0f} cm above it, lens {fov:.0f} deg)" if self.show_details else ""
+            lines.append(("Board found - all four corner markers seen" + detail, GREEN))
         lines.append((f"Pieces: {len(self.pieces)}", WHITE))
         if self.pose.ready and not self.platform_in_view():
-            lines.append(("Upgrade platform (gold ring) is out of the camera's view: aim the camera so it's in the picture", RED))
+            lines.append(("Upgrade platform (gold ring) is out of view: aim the camera so it's in the picture", RED))
         live = self.game_sites is not None and time.time() - self.game_sites_time < 3
         if live and self.game_setup:
             on_map = sum(1 for x, y in self.pieces if not on_platform(x, y, 1.5))
             lines.append((f"Setup: stand all 10 pieces on the map, spread apart ({on_map}/10)", YELLOW))
         if live:
-            lines.append(("Circles: towers in the game (green = on it, red = can't go there, gold = on platform)", GREY))
+            lines.append(("Circles: towers in the game  (green = in place, red = can't go there, gold = upgrading)", GREY))
         else:
             lines.append(("Circles: starting spots (game not sending yet)", GREY))
         return lines
@@ -528,11 +572,13 @@ def main():
     tuning = False
     window = "Grimgrave table tracker"
     cv2.namedWindow(window, cv2.WINDOW_NORMAL)
-    frame_width = [0]
 
     def on_mouse(event, x, y, flags, param):
-        if event == cv2.EVENT_LBUTTONDOWN and tracker.is_clicking and x < frame_width[0]:
-            tracker.click(x, y)
+        if event != cv2.EVENT_LBUTTONDOWN or not tracker.is_clicking or tracker.display is None:
+            return
+        k, top, width = tracker.display
+        if y >= top and x < width:
+            tracker.click(x / k, (y - top) / k)
 
     cv2.setMouseCallback(window, on_mouse)
     frames, fps, fps_time = 0, 0.0, time.time()
@@ -544,15 +590,13 @@ def main():
             cap.release()
             cap = open_camera(config["camera"])
             continue
-        frame_width[0] = frame.shape[1]
         tracker.process(frame)
         tracker.send()
 
         frames += 1
         if time.time() - fps_time >= 1:
             fps, frames, fps_time = frames / (time.time() - fps_time), 0, time.time()
-        out = tracker.draw(frame, show_mask)
-        cv2.putText(out, f"{fps:.0f} fps", (out.shape[1] - 90, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, GREY, 1, cv2.LINE_AA)
+        out = tracker.draw(frame, show_mask, fps)
         cv2.imshow(window, out)
 
         key = cv2.waitKey(1) & 0xFF
@@ -560,6 +604,8 @@ def main():
             break
         if key == ord("m"):
             show_mask = not show_mask
+        if key == ord("d"):
+            tracker.show_details = not tracker.show_details
         if key == ord("t") and not tuning:
             tuning = True
             add_tuning_window(config)

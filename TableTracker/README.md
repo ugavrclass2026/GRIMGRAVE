@@ -59,7 +59,8 @@ The window shows the camera view, and a top-down panel with the Watcher's seat a
 - **Gold ring**: the upgrade platform.
 - **Setup**: while the game is waiting for the pieces, a yellow line counts how many are on the map.
 
-Keys: **t** opens the colour sliders, **m** shows what it thinks is red, **s** saves the settings,
+Keys: **t** opens the colour sliders, **m** shows what it thinks is red, **d** shows piece coordinates
+and the camera height (for troubleshooting), **s** saves the settings,
 **q** quits. If skin or a red sleeve gets picked up, raise "saturation min". If pieces in shadow are
 missed, lower "brightness min".
 
