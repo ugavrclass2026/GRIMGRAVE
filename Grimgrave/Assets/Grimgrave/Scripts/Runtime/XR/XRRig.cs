@@ -52,16 +52,21 @@ namespace Grimgrave.XR
         /// Whether bare hands are used at all. Only the Watcher plays without controllers; for everyone else the
         /// hands are ignored, so putting a controller down (or the headset switching to hands) changes nothing.
         /// </param>
-        public static XRRig Create(string name, Vector3 position, float yaw, int cullingMask, bool seated, bool handTracking = true)
+        /// <param name="roomAnchored">
+        /// Track against the headset's fixed room space (its boundary) instead of where the headset was when the app
+        /// started. Positions saved in this space, like the Watcher's real table, stay put across restarts.
+        /// </param>
+        public static XRRig Create(string name, Vector3 position, float yaw, int cullingMask, bool seated, bool handTracking = true,
+            bool roomAnchored = false)
         {
             var root = new GameObject(name);
             root.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
             var rig = root.AddComponent<XRRig>();
-            rig.Build(cullingMask, seated, handTracking);
+            rig.Build(cullingMask, seated, handTracking, roomAnchored);
             return rig;
         }
 
-        private void Build(int cullingMask, bool seated, bool handTracking)
+        private void Build(int cullingMask, bool seated, bool handTracking, bool roomAnchored)
         {
             var head = new GameObject("Head");
             head.transform.SetParent(transform, false);
@@ -91,7 +96,7 @@ namespace Grimgrave.XR
             }
             else
             {
-                SetFloorTracking();
+                SetFloorTracking(roomAnchored);
             }
         }
 
@@ -166,12 +171,38 @@ namespace Grimgrave.XR
             drivers.Add(driver);
         }
 
-        private static void SetFloorTracking()
+        /// <summary>
+        /// Floor-level tracking. OpenXR's default floor space is re-centred on the headset every time the app
+        /// starts (and whenever the player recentres), so anything placed against the real room would drift
+        /// between sessions. With recentring off, Unity uses the headset's stage space instead: fixed to the
+        /// room's boundary, the same every launch.
+        /// </summary>
+        private static void SetFloorTracking(bool roomAnchored)
         {
+            bool allowRecentering = !roomAnchored;
+            bool spaceChanged = false;
+            try
+            {
+                if (UnityEngine.XR.OpenXR.OpenXRSettings.AllowRecentering != allowRecentering)
+                {
+                    UnityEngine.XR.OpenXR.OpenXRSettings.SetAllowRecentering(allowRecentering);
+                    spaceChanged = true;
+                }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"[Grimgrave] Couldn't change the tracking space: {e.Message}");
+            }
+
             var subsystems = new List<XRInputSubsystem>();
             SubsystemManager.GetSubsystems(subsystems);
             foreach (var subsystem in subsystems)
+            {
+                // Setting the mode it already has does nothing, so step off floor and back to pick up the new space.
+                if (spaceChanged && subsystem.GetTrackingOriginMode() == TrackingOriginModeFlags.Floor)
+                    subsystem.TrySetTrackingOriginMode(TrackingOriginModeFlags.Device);
                 subsystem.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
+            }
         }
 
         private void Update()

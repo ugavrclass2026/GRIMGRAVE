@@ -57,6 +57,7 @@ namespace Grimgrave.Commander
             facing.y = 0f;
             transform.rotation = Quaternion.LookRotation(facing.normalized, Vector3.up) * Quaternion.Euler(12f, 0f, 0f);
             Rebuild();
+            MenuPlacement.KeepAboveMinimum(transform); // a tall sheet rises instead of sinking into the table
         }
 
         public void Hide()
@@ -77,7 +78,12 @@ namespace Grimgrave.Commander
 
         private void Rebuild()
         {
-            if (content != null) Destroy(content.gameObject);
+            if (content != null)
+            {
+                content.gameObject.SetActive(false);
+                content.SetParent(null, false); // out of the way at once, so it isn't measured with the new sheet
+                Destroy(content.gameObject);
+            }
             costButtons.Clear();
             content = VisualFactory.CreateEmpty("Content", transform, Layers.UI).transform;
             builtFor = Signature();
@@ -123,8 +129,8 @@ namespace Grimgrave.Commander
 
         private float BuildRuinOptions()
         {
-            const float rowHeight = 0.082f;
-            const float buttonHeight = 0.07f;
+            const float rowHeight = 0.104f;
+            const float buttonHeight = 0.094f;
             var towers = Game.Database.towers;
             int rows = Mathf.CeilToInt(towers.Count / 2f);
             float height = BodyTop + rows * rowHeight + 0.02f;
@@ -134,7 +140,8 @@ namespace Grimgrave.Commander
                 var tower = towers[i];
                 float x = (i % 2 == 0 ? -1f : 1f) * (Width * 0.25f);
                 float y = top - (i / 2) * rowHeight;
-                var button = UIFactory.Button(content, $"{tower.displayName}\n<size=75%><color=#F2C060>{tower.cost} gold</color></size>",
+                var button = UIFactory.Button(content,
+                    $"{tower.displayName}\n<size=68%><color=#D8CCB4>{Summary(tower.type)}</color></size>\n<size=72%><color=#F2C060>{tower.cost} gold</color></size>",
                     new Vector2(Width * 0.47f, buttonHeight), new Vector3(x, y, 0), () =>
                     {
                         if (site.TryOrder(tower) && !onPlatform) Hide();
@@ -143,6 +150,23 @@ namespace Grimgrave.Commander
                 costButtons.Add((button, tower.cost));
             }
             return height;
+        }
+
+        /// <summary>A few words on what each tower does, for the build choices.</summary>
+        private static string Summary(TowerType type)
+        {
+            switch (type)
+            {
+                case TowerType.ArcherOutpost: return "Long-range arrows";
+                case TowerType.WallOutpost: return "Walls to block paths";
+                case TowerType.TarFlinger: return "Slows; 3x fire damage";
+                case TowerType.Scorcher: return "Burns nearby crowds";
+                case TowerType.GoldMine: return "More gold income";
+                case TowerType.Barrack: return "Keeper weapon stop";
+                case TowerType.HolyFountain: return "Sears all close foes";
+                case TowerType.Executor: return "Slays the toughest";
+                default: return "";
+            }
         }
 
         private float BuildUpgradeOptions()

@@ -16,7 +16,43 @@ namespace Grimgrave.UI
         /// </summary>
         public static Func<float> MinimumBottom { get; set; }
 
-        public static void InFrontOf(Transform menu, XRRig rig, float distance = 0.75f, float drop = 0.12f)
+        /// <summary>
+        /// The Watcher's table top, or null. While set, <see cref="Centered"/> menus float over the middle of the map
+        /// instead of wherever the player happens to be looking.
+        /// </summary>
+        public static Transform Table { get; set; }
+
+        /// <summary>
+        /// For the big screens (how to play, game over): over the centre of the map for the Watcher, squared to the
+        /// table and facing them; in front of the player otherwise (see <see cref="InFrontOf"/>).
+        /// </summary>
+        public static void Centered(Transform menu, XRRig rig, float distance = 0.75f, float drop = 0.12f, float sideways = 0f)
+        {
+            if (Table == null)
+            {
+                InFrontOf(menu, rig, distance, drop, sideways);
+                return;
+            }
+            Vector3 forward = Vector3.ProjectOnPlane(Table.forward, Vector3.up);
+            if (forward.sqrMagnitude < 0.0001f) forward = rig.FlatForward;
+            forward.Normalize();
+            // Left to right it sits on the map's centre line. Front to back it sits over the middle of the map, or
+            // nearer the player when the menu is pressed with a fingertip and must stay within arm's reach.
+            float headAlong = Vector3.Dot(rig.Head.position - Table.position, forward);
+            float along = WithinReach ? Mathf.Min(0f, headAlong + 0.42f) : 0f;
+            if (WithinReach) drop = Mathf.Max(drop, 0.28f);
+            Vector3 position = Table.position + forward * along;
+            position.y = rig.Head.position.y - drop;
+            menu.position = position;
+            menu.rotation = Quaternion.LookRotation(forward, Vector3.up);
+            KeepAboveMinimum(menu);
+        }
+
+        /// <param name="sideways">
+        /// Metres to the player's right (negative: left), turned back to face them, e.g. so a screen leaves the
+        /// map in view.
+        /// </param>
+        public static void InFrontOf(Transform menu, XRRig rig, float distance = 0.75f, float drop = 0.12f, float sideways = 0f)
         {
             if (WithinReach)
             {
@@ -26,6 +62,14 @@ namespace Grimgrave.UI
             Vector3 forward = rig.FlatForward;
             menu.position = rig.Head.position + forward * distance + Vector3.down * drop;
             menu.rotation = Quaternion.LookRotation(forward, Vector3.up);
+            if (sideways != 0f)
+            {
+                Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+                menu.position += right * sideways;
+                Vector3 facing = menu.position - rig.Head.position;
+                facing.y = 0f;
+                if (facing.sqrMagnitude > 0.0001f) menu.rotation = Quaternion.LookRotation(facing.normalized, Vector3.up);
+            }
             KeepAboveMinimum(menu);
         }
 

@@ -163,15 +163,46 @@ namespace Grimgrave.Visuals
 
         public static Mesh GoldChest() => Cached("GoldChest", b =>
         {
-            b.Box(new Vector3(0, 0.3f, 0), new Vector3(1.0f, 0.6f, 0.65f), Palette.Wood);
-            b.Push(new Vector3(0, 0.6f, 0), Quaternion.Euler(0, 0, 90));
-            b.Cylinder(new Vector3(0, -0.5f, 0), 0.32f, 0.32f, 1.0f, 8, Palette.WoodDark, capBottom: true);
-            b.Pop();
-            b.Box(new Vector3(-0.35f, 0.45f, 0), new Vector3(0.08f, 0.92f, 0.68f), Palette.Iron);
-            b.Box(new Vector3(0.35f, 0.45f, 0), new Vector3(0.08f, 0.92f, 0.68f), Palette.Iron);
-            b.Box(new Vector3(0, 0.55f, 0.34f), new Vector3(0.15f, 0.18f, 0.04f), Palette.Gold, 0.6f);
-            b.Box(new Vector3(0, 0.62f, 0), new Vector3(0.9f, 0.05f, 0.62f), Palette.Gold, 1.6f);
+            const float halfWidth = 0.45f, halfDepth = 0.3f, bodyHeight = 0.5f;
+            Color band = Color.Lerp(Palette.Gold, Palette.Iron, 0.35f);
+
+            // Body, with a dark base trim and plank seams across the front and back.
+            b.Box(new Vector3(0, bodyHeight * 0.5f, 0), new Vector3(halfWidth * 2f, bodyHeight, halfDepth * 2f), Palette.Wood);
+            b.Box(new Vector3(0, 0.03f, 0), new Vector3(halfWidth * 2f + 0.03f, 0.06f, halfDepth * 2f + 0.03f), Palette.WoodDark);
+            foreach (float y in new[] { 0.2f, 0.35f })
+            foreach (float z in new[] { -1f, 1f })
+                b.Box(new Vector3(0, y, z * (halfDepth + 0.002f)), new Vector3(halfWidth * 2f - 0.02f, 0.012f, 0.006f), Palette.WoodDark);
+
+            // A rounded lid exactly as deep as the body, so nothing pokes out past its curve.
+            ChestArch(b, -halfWidth - 0.01f, halfWidth + 0.01f, halfDepth + 0.01f, bodyHeight, Palette.WoodDark);
+            b.Box(new Vector3(0, bodyHeight, 0), new Vector3(halfWidth * 2f + 0.04f, 0.04f, halfDepth * 2f + 0.04f), Palette.Iron);
+
+            // Two metal straps that run down the body and follow the lid's curve over the top.
+            foreach (float x in new[] { -0.28f, 0.28f })
+            {
+                b.Box(new Vector3(x, bodyHeight * 0.5f + 0.03f, 0), new Vector3(0.07f, bodyHeight - 0.06f, halfDepth * 2f + 0.02f), band, 0.25f);
+                ChestArch(b, x - 0.035f, x + 0.035f, halfDepth + 0.025f, bodyHeight, band, 0.25f);
+            }
+
+            // Lock plate on the front, glinting gold.
+            b.Box(new Vector3(0, bodyHeight - 0.03f, halfDepth + 0.015f), new Vector3(0.13f, 0.15f, 0.03f), Palette.Gold, 1.2f);
+            b.Box(new Vector3(0, bodyHeight - 0.05f, halfDepth + 0.032f), new Vector3(0.025f, 0.05f, 0.006f), Palette.Iron);
         });
+
+        /// <summary>A half-round lid (or a strap over one) along x, standing on y = <paramref name="baseY"/>.</summary>
+        private static void ChestArch(MeshBuilder b, float x0, float x1, float radius, float baseY, Color color, float glow = 0f)
+        {
+            const int segments = 10;
+            Vector3 Point(float x, float angle) => new Vector3(x, baseY + Mathf.Sin(angle) * radius, Mathf.Cos(angle) * radius);
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = Mathf.PI * i / segments, a1 = Mathf.PI * (i + 1) / segments, mid = (a0 + a1) * 0.5f;
+                Vector3 outward = new Vector3(0f, Mathf.Sin(mid), Mathf.Cos(mid));
+                b.Quad(Point(x0, a0), Point(x1, a0), Point(x1, a1), Point(x0, a1), outward, color, glow);
+                b.Triangle(new Vector3(x0, baseY, 0f), Point(x0, a0), Point(x0, a1), Vector3.left, color, glow);
+                b.Triangle(new Vector3(x1, baseY, 0f), Point(x1, a0), Point(x1, a1), Vector3.right, color, glow);
+            }
+        }
 
         public static Mesh CursedTombstone() => Cached("CursedTombstone", b =>
         {

@@ -12,8 +12,10 @@ namespace Grimgrave.Core
         private const string TableHeightKey = "grimgrave.tableHeight";
         private const string LeftHandedKey = "grimgrave.leftHanded";
         private const string PhysicalPiecesKey = "grimgrave.physicalPieces";
-        private const string BoardAlignedKey = "grimgrave.board.aligned";
-        private const string BoardPoseKey = "grimgrave.board.pose";
+        // Table placements are kept in the headset's room space (see XRRig); older saves used a space that moved
+        // every launch, so they are not read back.
+        private const string TablePoseKey = "grimgrave.table.roomPose";
+        private const string TableAlignedKey = "grimgrave.table.roomAligned";
         private const string BoardSizeKey = "grimgrave.board.size";
 
         public const float MinTableHeight = 0.5f;
@@ -59,29 +61,32 @@ namespace Grimgrave.Core
         }
 
         /// <summary>
-        /// Where the war table sits relative to the player's tracking space after lining it up with the real
-        /// board: x, z and yaw (degrees), or null if it hasn't been lined up.
+        /// Where the war table sits in the player's real room (x, z and yaw in degrees, in the headset's room
+        /// space), or null if it has never been placed. Saved whenever the table is lined up, calibrated or
+        /// recentred, and reused every time the Watcher's table loads, so setting up is only needed once.
         /// </summary>
-        public static Vector3? BoardPose
+        public static Vector3? TablePose
         {
             get
             {
-                if (PlayerPrefs.GetInt(BoardAlignedKey, 0) != 1) return null;
-                var parts = PlayerPrefs.GetString(BoardPoseKey, "").Split(',');
+                var parts = PlayerPrefs.GetString(TablePoseKey, "").Split(',');
                 if (parts.Length != 3) return null;
                 var c = System.Globalization.CultureInfo.InvariantCulture;
-                return new Vector3(float.Parse(parts[0], c), float.Parse(parts[1], c), float.Parse(parts[2], c));
+                if (!float.TryParse(parts[0], System.Globalization.NumberStyles.Float, c, out float x) ||
+                    !float.TryParse(parts[1], System.Globalization.NumberStyles.Float, c, out float z) ||
+                    !float.TryParse(parts[2], System.Globalization.NumberStyles.Float, c, out float yaw)) return null;
+                return new Vector3(x, z, yaw);
             }
-            set
-            {
-                PlayerPrefs.SetInt(BoardAlignedKey, value.HasValue ? 1 : 0);
-                if (value.HasValue)
-                {
-                    var v = value.Value;
-                    PlayerPrefs.SetString(BoardPoseKey, string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0},{1},{2}", v.x, v.y, v.z));
-                }
-                PlayerPrefs.Save();
-            }
+        }
+
+        /// <summary>True when the saved table placement was lined up with the real board's markers.</summary>
+        public static bool BoardAligned => TablePose.HasValue && PlayerPrefs.GetInt(TableAlignedKey, 0) == 1;
+
+        public static void SaveTablePose(Vector3 pose, bool alignedToBoard)
+        {
+            PlayerPrefs.SetString(TablePoseKey, string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0},{1},{2}", pose.x, pose.y, pose.z));
+            PlayerPrefs.SetInt(TableAlignedKey, alignedToBoard ? 1 : 0);
+            PlayerPrefs.Save();
         }
 
         /// <summary>Distance between the corner markers' centres (left-right, near-far) in cm, as last reported by the tracker.</summary>

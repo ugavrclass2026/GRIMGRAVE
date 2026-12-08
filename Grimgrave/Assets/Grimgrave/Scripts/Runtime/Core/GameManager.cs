@@ -27,6 +27,8 @@ namespace Grimgrave.Core
         public bool HasStarted { get; private set; }
         /// <summary>The Commander is ready to begin (with physical pieces: the board is set up). Host's view.</summary>
         public bool CommanderReady { get; private set; }
+        /// <summary>The Trooper has read how to play (online, the host's view copied to the Commander).</summary>
+        public bool TrooperReady { get; private set; }
         /// <summary>What the Commander is doing before the start, for the Trooper's screen.</summary>
         public string CommanderStatus { get; private set; } = "";
 
@@ -75,6 +77,8 @@ namespace Grimgrave.Core
             CommanderReady = ready;
             CommanderStatus = status ?? "";
         }
+
+        public void SetTrooperReady(bool ready) => TrooperReady = ready;
 
         /// <summary>Single-player only: freezes the simulation while a menu is open.</summary>
         public void SetPaused(bool paused)

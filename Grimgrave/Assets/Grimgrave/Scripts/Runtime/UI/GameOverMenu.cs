@@ -26,10 +26,17 @@ namespace Grimgrave.UI
             UIFactory.Text(go.transform, stats, 0.032f, Palette.UIText, new Vector3(0, 0.07f, 0), width * 0.9f);
             UIFactory.Text(go.transform, $"SCORE  {manager.Score}", 0.05f, Palette.UIAccent, new Vector3(0, -0.07f, 0), width);
 
-            UIFactory.Button(go.transform, "Rise again", new Vector2(0.28f, 0.07f), new Vector3(-0.16f, -0.18f, 0), GameSession.Retry);
+            UIButton retry = null;
+            retry = UIFactory.Button(go.transform, "Rise again", new Vector2(0.28f, 0.07f), new Vector3(-0.16f, -0.18f, 0), () =>
+            {
+                // Online the restart waits for the Keeper's machine, so show that the press was heard.
+                retry.SetInteractable(false);
+                retry.SetLabel("Restarting...");
+                GameSession.Retry();
+            });
             UIFactory.Button(go.transform, "Main menu", new Vector2(0.28f, 0.07f), new Vector3(0.16f, -0.18f, 0), GameSession.ReturnToMenu);
 
-            MenuPlacement.InFrontOf(go.transform, rig, 0.9f, 0.05f);
+            MenuPlacement.Centered(go.transform, rig, 0.9f, 0.05f);
             return menu;
         }
     }

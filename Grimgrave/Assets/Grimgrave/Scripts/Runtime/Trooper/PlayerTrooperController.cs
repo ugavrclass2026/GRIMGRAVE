@@ -32,6 +32,7 @@ namespace Grimgrave.Trooper
         private StartScreen startScreen;
         private bool startScreenShown;
         private GameOverMenu gameOver;
+        private HowToPlay help;
         private UIPointer leftPointer;
         private UIPointer rightPointer;
         private TextMeshPro deathText;
@@ -79,7 +80,7 @@ namespace Grimgrave.Trooper
             settings = SettingsMenu.Create(rig, new SettingsMenu.Options { InGame = true, Role = PlayerRole.Trooper });
             settings.OpenChanged += open =>
             {
-                SetPointersActive(open || startScreen != null);
+                SetPointersActive(open || startScreen != null || help != null || gameOver != null);
                 if (open) SuspendActions();
             };
 
@@ -312,18 +313,25 @@ namespace Grimgrave.Trooper
             if (!startScreenShown && !Game.Manager.HasStarted && Game.IsRunning && Time.timeSinceLevelLoad > 0.7f)
             {
                 startScreenShown = true;
-                startScreen = StartScreen.Create(rig, DescribeStart, CanStart, Game.Manager.StartMatch, settings.Open, -0.27f);
+                // How to play comes first; the start screen waits behind it until it is closed.
+                help = HowToPlay.Create(rig, "HOW TO PLAY: THE KEEPER", HelpPages(), -0.27f);
+                help.HideWhen = () => settings.IsOpen;
+                startScreen = StartScreen.Create(rig, DescribeStart, CanStart, Game.Manager.StartMatch, settings.Open, -0.27f,
+                    () => { if (help != null) help.Open(); });
                 startScreen.AddSidePanel("CONTROLS", DescribeControls);
-                startScreen.HideWhen = () => settings.IsOpen;
+                startScreen.HideWhen = () => settings.IsOpen || (help != null && help.IsOpen);
                 SetPointersActive(true);
             }
-            else if (startScreenShown && startScreen == null && leftPointer.enabled && !settings.IsOpen)
+            else if (startScreenShown && startScreen == null && help == null && gameOver == null && leftPointer.enabled && !settings.IsOpen)
             {
                 SetPointersActive(false); // the match has started
             }
+
+            // The host's view of whether this player has read how to play (sent on to the Watcher).
+            if (!Game.Manager.HasStarted) Game.Manager.SetTrooperReady(help != null && help.Finished);
         }
 
-        private static bool CanStart() => !Net.NetSession.InMatch || Game.Manager.CommanderReady;
+        private bool CanStart() => help != null && help.Finished && (!Net.NetSession.InMatch || Game.Manager.CommanderReady);
 
         private static string DescribeStart()
         {
@@ -340,6 +348,37 @@ namespace Grimgrave.Trooper
                        StartScreen.Line(manager.CommanderReady, manager.CommanderReady ? "The Watcher is ready" : "Watcher: " + status);
             }
             return text + $"\n\nTake a look around and grab a weapon. Either player can press Start; the first wave comes {Game.Balance.firstWaveDelay:0} seconds later.";
+        }
+
+        private static HowToPlay.Page[] HelpPages()
+        {
+            string Key(string t) => HowToPlay.Key(t);
+            return new[]
+            {
+                new HowToPlay.Page("You are the Keeper",
+                    "You fight on the field, among the graves.\n" +
+                    $"Keep the dead away from the {Key("chapel")}.\n" +
+                    $"The {Key("Watcher")} plans from the war table."),
+                new HowToPlay.Page("Fighting", () =>
+                {
+                    string weaponHand = GameSettings.LeftHanded ? "left" : "right";
+                    string otherHand = GameSettings.LeftHanded ? "right" : "left";
+                    return $"{Key("Trigger")} ({weaponHand} hand): attack.\n" +
+                           $"{Key("Bow")}: draw with your {otherHand} trigger.\n" +
+                           $"{Key("Hold grip")} ({otherHand}): aim a teleport, let go.\n" +
+                           $"{Key("Stick")} ({weaponHand} hand): turn.\n" +
+                           $"{Key("Menu button")}: settings.";
+                }),
+                new HowToPlay.Page("Building",
+                    $"Towers the Watcher orders show a {Key("gold ring")}.\n" +
+                    "Stand inside the ring to build it.\n" +
+                    "Stand by damaged buildings to repair them."),
+                new HowToPlay.Page("Weapons and pings",
+                    "New towers unlock new weapons.\n" +
+                    $"Grip a {Key("rack")} to swap (chapel or barrack).\n" +
+                    $"A glowing {Key("beam")} is a ping: go there.\n" +
+                    "If you fall, you rise at the chapel."),
+            };
         }
 
         private static string DescribeControls()

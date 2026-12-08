@@ -358,6 +358,11 @@ namespace Grimgrave.Commander
                 banner.localPosition = point;
                 banner.localRotation = Quaternion.LookRotation(-FieldLayout.Flatten(point));
                 var label = UIFactory.Text(labels, "", LabelHeight, new Color(1f, 0.55f, 0.45f), Vector3.zero, 0.3f, TextAlignmentOptions.Center, Layers.Commander);
+                if (Game.Manager == null || !Game.Manager.HasStarted)
+                {
+                    banner.gameObject.SetActive(false);
+                    label.gameObject.SetActive(false);
+                }
                 waveMarkers.Add((banner, label, i));
             }
         }
@@ -378,8 +383,17 @@ namespace Grimgrave.Commander
         {
             if (shownPlan == null) return;
             var waves = Game.Waves;
+            // The first wave's flags stay hidden until the match starts: setting up gives nothing away.
+            bool show = Game.Manager != null && Game.Manager.HasStarted;
             foreach (var (banner, label, index) in waveMarkers)
             {
+                if (banner == null || label == null) continue;
+                if (banner.gameObject.activeSelf != show)
+                {
+                    banner.gameObject.SetActive(show);
+                    label.gameObject.SetActive(show);
+                }
+                if (!show) continue;
                 builder.Clear();
                 builder.Append(waves.IsSpawning ? $"<b>Wave {shownPlan.Number}</b> emerging" : $"<b>Wave {shownPlan.Number}</b> in {Mathf.CeilToInt(waves.TimeUntilNextWave)}s");
                 foreach (var (enemy, count) in shownPlan.CompositionAt(index))

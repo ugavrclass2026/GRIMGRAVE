@@ -453,7 +453,8 @@ namespace Grimgrave.Net
             {
                 case MsgStart:
                     if (data.Length < 5) break;
-                    if (ChosenRole != PlayerRole.Commander || inMatch)
+                    // While already in a match this is "Rise again": the host has restarted and we follow it.
+                    if (ChosenRole != PlayerRole.Commander)
                     {
                         // Out of step (we un-picked at the same moment): tell the host to carry on with the AI.
                         Send(new[] { MsgLeftMatch });
@@ -463,7 +464,9 @@ namespace Grimgrave.Net
                     break;
 
                 case MsgRestartRequest:
-                    if (ChosenRole == PlayerRole.Trooper && inMatch) RequestRestart();
+                    // Only from the game-over screen: a second press arriving after the restart must not restart again.
+                    if (ChosenRole == PlayerRole.Trooper && inMatch && Game.Manager != null && Game.Manager.Phase == GamePhase.GameOver)
+                        RequestRestart();
                     break;
 
                 case MsgLeftMatch:

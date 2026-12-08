@@ -31,6 +31,7 @@ namespace Grimgrave.Net
             w.Write(manager.KillScore);
             w.Write(manager.Phase == GamePhase.GameOver);
             w.Write(manager.HasStarted);
+            w.Write(manager.TrooperReady);
             w.Write(Game.Economy.ExactGold);
             w.Write(Game.Towers.Core.Health.Current);
 
@@ -114,6 +115,7 @@ namespace Grimgrave.Net
             int killScore = r.ReadInt32();
             bool gameOver = r.ReadBoolean();
             bool started = r.ReadBoolean();
+            Game.Manager.SetTrooperReady(r.ReadBoolean());
             Game.Economy.SetFromNetwork(r.ReadSingle());
             Game.Towers.Core.Health.SetFromNetwork(Game.Balance.coreHealth, r.ReadSingle());
 

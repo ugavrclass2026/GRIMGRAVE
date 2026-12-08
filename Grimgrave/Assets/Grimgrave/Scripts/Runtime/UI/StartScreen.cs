@@ -39,8 +39,9 @@ namespace Grimgrave.UI
         /// <param name="start">Starts the match (locally, or by asking the host).</param>
         /// <param name="openSettings">Opens the settings, or null for no Settings button.</param>
         /// <param name="sideways">Metres to the player's right (negative: left) so it doesn't cover the view.</param>
+        /// <param name="openHelp">Opens the how-to-play pages again, or null for no button.</param>
         public static StartScreen Create(XRRig rig, Func<string> describe, Func<bool> canStart, Action start,
-            Action openSettings, float sideways = 0f)
+            Action openSettings, float sideways = 0f, Action openHelp = null)
         {
             var go = new GameObject("Start Screen") { layer = Layers.UI };
             var screen = go.AddComponent<StartScreen>();
@@ -55,28 +56,26 @@ namespace Grimgrave.UI
                 new Vector2(Width - 0.06f, 0.045f));
             screen.body = UIFactory.Text(root, "", 0.021f, Palette.UIText, new Vector3(0, 0.025f, 0), Width - 0.06f,
                 TextAlignmentOptions.TopLeft);
-            screen.body.rectTransform.sizeDelta = new Vector2(Width - 0.06f, 0.2f);
+            UIFactory.FitInto(screen.body, new Vector2(Width - 0.06f, 0.2f), 0.013f); // never runs into the buttons
 
             float buttonY = -Height * 0.5f + 0.055f;
-            if (openSettings != null)
+            // Start, then How to play and Settings when there are any, laid out left to right in one row.
+            var row = new System.Collections.Generic.List<(string label, float width, Action click)>();
+            row.Add(("Start the game", openSettings == null && openHelp == null ? 0.34f : 0.21f, (Action)screen.Press));
+            if (openHelp != null) row.Add(("How to play", 0.16f, openHelp));
+            if (openSettings != null) row.Add(("Settings", 0.13f, openSettings));
+            const float gap = 0.015f;
+            float total = -gap;
+            foreach (var item in row) total += item.width + gap;
+            float x = -total * 0.5f;
+            foreach (var (label, width, click) in row)
             {
-                screen.startButton = UIFactory.Button(root, "Start the game", new Vector2(0.3f, 0.065f), new Vector3(-0.1f, buttonY, 0), screen.Press);
-                UIFactory.Button(root, "Settings", new Vector2(0.17f, 0.065f), new Vector3(0.165f, buttonY, 0), openSettings);
-            }
-            else
-            {
-                screen.startButton = UIFactory.Button(root, "Start the game", new Vector2(0.34f, 0.065f), new Vector3(0, buttonY, 0), screen.Press);
+                var button = UIFactory.Button(root, label, new Vector2(width, 0.065f), new Vector3(x + width * 0.5f, buttonY, 0), click);
+                if (screen.startButton == null) screen.startButton = button;
+                x += width + gap;
             }
 
-            MenuPlacement.InFrontOf(go.transform, rig, 0.7f, 0.1f);
-            if (sideways != 0f)
-            {
-                Vector3 right = Vector3.Cross(Vector3.up, rig.FlatForward).normalized;
-                go.transform.position += right * sideways;
-                Vector3 facing = go.transform.position - rig.Head.position;
-                facing.y = 0f;
-                go.transform.rotation = Quaternion.LookRotation(facing.normalized, Vector3.up);
-            }
+            MenuPlacement.InFrontOf(go.transform, rig, 0.7f, 0.1f, sideways);
             screen.Refresh();
             return screen;
         }

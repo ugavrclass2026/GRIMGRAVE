@@ -194,7 +194,7 @@ namespace Grimgrave.Commander
 
             setupProblem = null;
             bool ready = setupPieces.Count == PieceCount && Game.Towers.ValidateRuinLayout(setupPieces, out setupProblem);
-            if (ready && !GameSettings.BoardPose.HasValue)
+            if (ready && !GameSettings.BoardAligned)
             {
                 // The ruins go where the pieces are, so the map has to be lined up with the board first.
                 ready = false;
@@ -514,7 +514,7 @@ namespace Grimgrave.Commander
                 return NetSession.Instance != null && NetSession.Instance.CurrentStatus == NetSession.Status.Failed
                     ? "Table camera: can't reach the server"
                     : "Table camera: no signal. Start the tracker on the laptop.";
-            if (!GameSettings.BoardPose.HasValue) return $"Table camera: {detections.Count} pieces. Map not lined up: Settings > Align map to board";
+            if (!GameSettings.BoardAligned) return $"Table camera: {detections.Count} pieces. Map not lined up: Settings > Align map to board";
             if (InSetup) return $"Table camera: {detections.Count} pieces";
             foreach (var track in tracks)
                 if (track.Status == PieceStatus.Blocked && track.Problem != null) return "A piece can't go there: " + track.Problem;

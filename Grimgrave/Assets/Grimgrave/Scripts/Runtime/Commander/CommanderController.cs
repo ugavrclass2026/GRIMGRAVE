@@ -49,7 +49,10 @@ namespace Grimgrave.Commander
         private FingerInput fingers;
         private UIButton ledgerSettings;
         private StartScreen startScreen;
+        private HowToPlay help;
         private bool startScreenShown;
+        /// <summary>Where the war table stands in the strategy room; the real table is lined up with it.</summary>
+        private Pose homeTable;
         private float lobbyTimer;
 
         private enum AlignStep { None, NearLeft, NearRight, FineTune }
@@ -82,7 +85,7 @@ namespace Grimgrave.Commander
         {
             int mask = ~((1 << Layers.Field) | (1 << Layers.Interactable));
             var seat = FieldLayout.CommanderSeat;
-            var rig = XRRig.Create("Commander Rig", seat.position, seat.rotation.eulerAngles.y, mask, true);
+            var rig = XRRig.Create("Commander Rig", seat.position, seat.rotation.eulerAngles.y, mask, true, roomAnchored: true);
             var controller = rig.gameObject.AddComponent<CommanderController>();
             controller.Build(rig, layout);
             return controller;
@@ -93,10 +96,12 @@ namespace Grimgrave.Commander
             rig = owner;
             table = layout.WarTable;
             table.Initialize();
+            homeTable = new Pose(table.transform.position, table.transform.rotation);
             table.Recenter(rig.Head, rig.transform.position);
             map = table.Map;
             // Menus open low and close (within reach); keep them clear of the (real) table so they stay tappable.
             MenuPlacement.MinimumBottom = () => table != null ? table.Top.position.y + MenuClearance : float.NegativeInfinity;
+            MenuPlacement.Table = table.Top; // the big screens (how to play, game over) float over the map
             SoundPlayer.FieldToMap = map.FieldToWorld;
             board = PhysicalBoard.Create(table);
 
@@ -122,7 +127,7 @@ namespace Grimgrave.Commander
                 Recenter = () =>
                 {
                     table.Recenter(rig.Head, rig.transform.position);
-                    GameSettings.BoardPose = null; // the table no longer matches the real board
+                    SaveTablePose(false); // kept from now on, but no longer lined up with the real board
                 },
                 AlignBoard = BeginAlignment
             });
@@ -144,6 +149,8 @@ namespace Grimgrave.Commander
             placementRenderer = placement.GetComponent<MeshRenderer>();
             placement.SetActive(false);
 
+            var notice = EnemyNotice.Create(table, rig.Head);
+            notice.HideWhen = () => towerMenu.Site != null || settings.IsOpen || alignStep != AlignStep.None || calibrating;
             Game.Manager.GameOver += HandleGameOver;
             Game.Manager.Started += HandleMatchStarted;
             if (layout.Hearth != null) SoundPlayer.CreateLoop(SoundId.Fireplace, layout.Hearth, 0.45f, 1f, 8f).Play();
@@ -154,8 +161,7 @@ namespace Grimgrave.Commander
             if (!recentered && Time.timeSinceLevelLoad > 0.6f)
             {
                 recentered = true;
-                if (board.Active && GameSettings.BoardPose.HasValue) ApplyBoardPose(GameSettings.BoardPose.Value);
-                else table.Recenter(rig.Head, rig.transform.position);
+                PlaceTable();
             }
 
             UpdateStartScreen();
@@ -243,12 +249,15 @@ namespace Grimgrave.Commander
         {
             if (Game.Manager.HasStarted || !Game.IsRunning) return;
 
-            // Shown once the table has been placed, to the left so the map stays in view.
+            // Shown once the table has been placed, to the left so the map stays in view. How to play comes
+            // first; the start screen waits behind it until it is closed.
             if (!startScreenShown && recentered)
             {
                 startScreenShown = true;
-                startScreen = StartScreen.Create(rig, DescribeStart, () => board.BoardReady, StartMatch, OpenSettings, -0.34f);
-                startScreen.HideWhen = () => settings.IsOpen || calibrating || alignStep != AlignStep.None;
+                help = HowToPlay.Create(rig, "HOW TO PLAY: THE WATCHER", HelpPages(), -0.34f);
+                help.HideWhen = () => settings.IsOpen || calibrating || alignStep != AlignStep.None;
+                startScreen = StartScreen.Create(rig, DescribeStart, CanStart, StartMatch, OpenSettings, -0.34f, OpenHelp);
+                startScreen.HideWhen = () => settings.IsOpen || calibrating || alignStep != AlignStep.None || (help != null && help.IsOpen);
             }
 
             // Online, the Trooper's machine runs the match: keep it told whether the Commander is ready.
@@ -256,8 +265,55 @@ namespace Grimgrave.Commander
             if (NetSession.IsReplica && lobbyTimer <= 0f)
             {
                 lobbyTimer = 0.5f;
-                NetSession.Send(NetCommands.Lobby(board.BoardReady, board.Active ? board.SetupStatus : "ready"));
+                string status = !HelpRead ? "reading how to play" : board.Active ? board.SetupStatus : "ready";
+                NetSession.Send(NetCommands.Lobby(board.BoardReady && HelpRead, status));
             }
+        }
+
+        private bool HelpRead => help != null && help.Finished;
+
+        /// <summary>
+        /// Start opens up once both players have read how to play and the board is set up. The AI Keeper is
+        /// always ready; online, the Keeper's machine tells us.
+        /// </summary>
+        private bool CanStart() => HelpRead && board.BoardReady && (!NetSession.InMatch || Game.Manager.TrooperReady);
+
+        private void OpenHelp()
+        {
+            if (help == null || alignStep != AlignStep.None || calibrating) return;
+            help.Open();
+        }
+
+        private HowToPlay.Page[] HelpPages()
+        {
+            string Key(string t) => HowToPlay.Key(t);
+            return new[]
+            {
+                new HowToPlay.Page("You are the Watcher",
+                    "This war table shows the whole graveyard.\n" +
+                    $"Your partner, the {Key("Keeper")}, fights below.\n" +
+                    $"Together, keep the {Key("chapel")} standing."),
+                new HowToPlay.Page("Building towers",
+                    $"Each piece on the map is a {Key("ruin")}.\n" +
+                    $"Order a tower on it with {Key("gold")}.\n" +
+                    "Gold trickles in over time.\n" +
+                    "The Keeper walks there to build it."),
+                new HowToPlay.Page("Controls", () => board.Active
+                    ? $"{Key("Move a real piece")}: its tower follows.\n" +
+                      $"{Key("Piece on the gold platform")}: its orders.\n" +
+                      $"{Key("Push buttons")} with a fingertip.\n" +
+                      $"{Key("Hold a fingertip on the map")}: ping.\n" +
+                      $"{Key("Settings")}: button on the table's left."
+                    : $"{Key("Trigger on a piece")}: open its orders.\n" +
+                      $"{Key("Grip on a piece")}: lift and move it.\n" +
+                      $"{Key("Trigger on the map")}: ping the Keeper.\n" +
+                      $"{Key("Menu button")}: settings."),
+                new HowToPlay.Page("The dead are coming",
+                    $"{Key("Flags")} on the map mark the next wave.\n" +
+                    "The dead head for the chapel.\n" +
+                    "If it falls, the night is lost.\n" +
+                    "New enemies come with a short note."),
+            };
         }
 
         private void StartMatch()
@@ -276,10 +332,18 @@ namespace Grimgrave.Commander
         private string DescribeStart()
         {
             var text = new System.Text.StringBuilder();
-            text.AppendLine(StartScreen.Line(true, NetSession.InMatch ? "The Keeper is in the graveyard" : "The AI Keeper is standing by"));
+            if (NetSession.InMatch)
+            {
+                bool keeperReady = Game.Manager.TrooperReady;
+                text.AppendLine(StartScreen.Line(keeperReady, keeperReady ? "The Keeper is ready" : "The Keeper is reading how to play"));
+            }
+            else
+            {
+                text.AppendLine(StartScreen.Line(true, "The AI Keeper is standing by"));
+            }
             if (board.Active)
             {
-                bool aligned = GameSettings.BoardPose.HasValue;
+                bool aligned = GameSettings.BoardAligned;
                 text.AppendLine(StartScreen.Line(board.HasSignal, board.HasSignal ? "Table camera connected" : "Table camera: start the tracker on the laptop"));
                 text.AppendLine(StartScreen.Line(aligned, aligned ? "Map lined up with the board" : "Line the map up: Settings > Align map to board"));
                 text.AppendLine(StartScreen.Line(board.BoardReady, board.BoardReady ? "Ruins placed on your pieces" : board.SetupStatus));
@@ -534,7 +598,7 @@ namespace Grimgrave.Commander
                     if (Mathf.Abs(turn.x) > 0.2f) t.RotateAround(table.Top.position, Vector3.up, turn.x * TurnSpeed * dt);
                     if (Mathf.Abs(turn.y) > 0.2f) GameSettings.TableHeight += turn.y * HeightSpeed * dt;
                     if (trigger == null) return;
-                    SaveBoardPose();
+                    SaveTablePose(true);
                     EndAlignment("Map lined up with the board.");
                     return;
             }
@@ -573,7 +637,7 @@ namespace Grimgrave.Commander
             }
             if (Vector3.Distance(point, alignLeft) < 0.05f) return; // still resting on the first marker
             float measured = AlignTo(alignLeft, point);
-            SaveBoardPose();
+            SaveTablePose(true);
             EndAlignment($"Map lined up with the board.\nMarkers {measured * 100f:0.0} cm apart (tracker: {GameSettings.BoardSize.x:0.0} cm).");
         }
 
@@ -597,15 +661,48 @@ namespace Grimgrave.Commander
             return across.magnitude;
         }
 
-        private void SaveBoardPose()
+        // ---- Keeping the table where it was set up ----------------------------------------------
+
+        /// <summary>
+        /// Puts the war table where it was last set up (lined up with the board, recentred or calibrated), so the
+        /// setup is only ever done once. The rig is moved so that spot lands on the strategy room's table, which
+        /// keeps the room around the player. The first time, the table is placed in front of the player and kept.
+        /// </summary>
+        private void PlaceTable()
+        {
+            var saved = GameSettings.TablePose;
+            if (saved.HasValue)
+            {
+                AnchorRigToTable(saved.Value);
+                ApplyTablePose(saved.Value);
+                return;
+            }
+            var seat = FieldLayout.CommanderSeat;
+            rig.FaceDirection(seat.forward);
+            rig.TeleportTo(seat.position);
+            table.Recenter(rig.Head, rig.transform.position);
+            SaveTablePose(false);
+        }
+
+        /// <summary>Turns and moves the rig so a table saved at <paramref name="pose"/> stands at the room's table.</summary>
+        private void AnchorRigToTable(Vector3 pose)
+        {
+            Quaternion rotation = Quaternion.Euler(0f, homeTable.rotation.eulerAngles.y - pose.z, 0f);
+            Vector3 position = homeTable.position - rotation * new Vector3(pose.x, 0f, pose.y);
+            position.y = rig.transform.position.y;
+            rig.transform.SetPositionAndRotation(position, rotation);
+        }
+
+        /// <summary>Saves where the table stands relative to the player's room (x, z, yaw).</summary>
+        private void SaveTablePose(bool alignedToBoard)
         {
             Transform origin = rig.transform;
             Vector3 local = origin.InverseTransformPoint(table.transform.position);
             float yaw = Mathf.DeltaAngle(origin.eulerAngles.y, table.transform.eulerAngles.y);
-            GameSettings.BoardPose = new Vector3(local.x, local.z, yaw);
+            GameSettings.SaveTablePose(new Vector3(local.x, local.z, yaw), alignedToBoard);
         }
 
-        private void ApplyBoardPose(Vector3 pose)
+        private void ApplyTablePose(Vector3 pose)
         {
             Transform origin = rig.transform;
             Vector3 position = origin.TransformPoint(new Vector3(pose.x, 0f, pose.y));
@@ -648,6 +745,7 @@ namespace Grimgrave.Commander
             }
             MenuPlacement.WithinReach = false;
             MenuPlacement.MinimumBottom = null;
+            MenuPlacement.Table = null;
         }
     }
 }

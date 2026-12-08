@@ -160,6 +160,8 @@ namespace Grimgrave.Commander
             var plan = waves.CurrentPlan;
             builder.Clear();
             if (plan == null) return "";
+            // Nothing is known of the first wave until the match starts.
+            if (!Game.Manager.HasStarted) return "<b>The night has not begun</b>\nScouts report once the game starts.";
             builder.Append(waves.IsSpawning ? $"<b>Wave {plan.Number}</b> is emerging\n" : $"<b>Wave {plan.Number}</b> in {Mathf.CeilToInt(waves.TimeUntilNextWave)}s\n");
             builder.Append($"From {plan.SpawnPoints.Count} {(plan.SpawnPoints.Count == 1 ? "place" : "places")}:\n");
             var totals = new System.Collections.Generic.Dictionary<string, int>();
